@@ -1,13 +1,76 @@
 <section class="task-list">
   <h1>Tasks</h1>
+  <div class="search-box">
+    <label for="task-search">Search Tasks</label>
+    <input
+      id="task-search"
+      type="search"
+      placeholder="Search by title or description..."
+      [value]="searchTerm()"
+      (input)="onSearchChange($any($event.target).value)"
+    />
+  </div>
+  <div class="filter-box">
+    <label for="task-status">Filter by Status</label>
+    <select
+      id="task-status"
+      [value]="selectedStatus()"
+      (change)="onStatusChange($any($event.target).value)"
+    >
+      <option value="">All Statuses</option>
+      <option value="todo">To Do</option>
+      <option value="in-progress">In Progress</option>
+      <option value="completed">Completed</option>
+    </select>
+  </div>
+  <div class="filter-box">
+    <label for="task-priority">Filter by Priority</label>
+    <select
+      id="task-priority"
+      [value]="selectedPriority()"
+      (change)="onPriorityChange($any($event.target).value)"
+    >
+      <option value="">All Priorities</option>
+      <option value="low">Low</option>
+      <option value="medium">Medium</option>
+      <option value="high">High</option>
+    </select>
+  </div>
+  <div class="sort-box">
+    <label for="task-sort">Sort By</label>
+    <select id="task-sort" [value]="sortBy()" (change)="onSortChange($any($event.target).value)">
+      <option value="createdAt">Created Date</option>
+      <option value="updatedAt">Updated Date</option>
+      <option value="title">Title</option>
+      <option value="status">Status</option>
+      <option value="priority">Priority</option>
+      <option value="dueDate">Due Date</option>
+    </select>
 
+    <button type="button" (click)="toggleSortOrder()">
+      {{ sortOrder() === 'asc' ? 'Ascending ↑' : 'Descending ↓' }}
+    </button>
+  </div>
+  @if (deleteError()) {
+    <p role="alert">{{ deleteError() }}</p>
+  }
+  @if (deleteSuccess()) {
+    <p role="status" aria-live="polite">{{ deleteSuccess() }}</p>
+  }
   @if (isLoading()) {
-    <p>Loading tasks...</p>
+    <p role="status" aria-live="polite">Loading tasks...</p>
   } @else if (error()) {
-    <p role="alert">{{ error() }}</p>
-    <button type="button" (click)="fetchTasks()">Retry</button>
+    <div class="error-state" role="alert">
+      <p>Unable to load tasks.</p>
+      <p>{{ error() }}</p>
+      <button type="button" (click)="fetchTasks()">Retry</button>
+    </div>
   } @else if (tasks().length === 0) {
-    <p>No tasks found.</p>
+    @if (searchTerm() || selectedStatus() || selectedPriority()) {
+      <p>No tasks match your search or selected filters.</p>
+    } @else {
+      <p>No tasks available. Create your first task to get started.</p>
+    }
   } @else {
     <ul>
       @for (task of tasks(); track task._id) {
@@ -16,8 +79,36 @@
           <p>{{ task.description }}</p>
           <p>Status: {{ task.status }}</p>
           <p>Priority: {{ task.priority }}</p>
+          <button
+            type="button"
+            (click)="deleteTask(task._id)"
+            [disabled]="deletingTaskId() !== null"
+          >
+            {{ deletingTaskId() === task._id ? 'Deleting...' : 'Delete' }}
+          </button>
         </li>
       }
     </ul>
+  }
+
+  @if (!isLoading() && !error() && pagination().totalPages > 0) {
+    <div class="pagination">
+      <button type="button" (click)="previousPage()" [disabled]="pagination().page === 1">
+        Previous
+      </button>
+
+      <span>
+        Page {{ pagination().page }} of {{ pagination().totalPages }} (Total Tasks:
+        {{ pagination().total }})
+      </span>
+
+      <button
+        type="button"
+        (click)="nextPage()"
+        [disabled]="pagination().page >= pagination().totalPages"
+      >
+        Next
+      </button>
+    </div>
   }
 </section>

@@ -1,8 +1,21 @@
-import Task from "../models/task.model";
-import mongoose from "mongoose";
+import Task, { type ITask } from "../models/task.model";
+import mongoose, { type QueryFilter } from "mongoose";
 import Employee from "../models/employee.model";
 import type { CreateTaskDto, UpdateTaskDto } from "../dtos/task.dto";
 import { AppError } from "../utils/appError";
+
+export type TaskSortField =
+  | "createdAt"
+  | "updatedAt"
+  | "title"
+  | "status"
+  | "priority"
+  | "dueDate";
+
+type SortOrder = "asc" | "desc";
+
+const escapeRegex = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const createTask = async (taskData: CreateTaskDto) => {
   const employeeExists = await Employee.exists({ _id: taskData.employeeId });
@@ -18,11 +31,47 @@ export const createTask = async (taskData: CreateTaskDto) => {
   return task;
 };
 
-export const getAllTasks = async () => {
-  const tasks = await Task.find()
-    .populate("employeeId", "name email department")
-    .sort({ createdAt: -1 });
-  return tasks;
+export const getAllTasks = async (
+  page = 1,
+  limit = 10,
+  search?: string,
+  status?: ITask["status"],
+  priority?: ITask["priority"],
+  sortBy: TaskSortField = "createdAt",
+  sortOrder: SortOrder = "desc",
+) => {
+  const skip = (page - 1) * limit;
+  const filter: QueryFilter<ITask> = {};
+
+  if (status) {
+    filter.status = status;
+  }
+  if (priority) {
+    filter.priority = priority;
+  }
+  if (search) {
+    const searchRegex = new RegExp(escapeRegex(search), "i");
+    filter.$or = [{ title: searchRegex }, { description: searchRegex }];
+  }
+
+  const [tasks, total] = await Promise.all([
+    Task.find(filter)
+      .populate("employeeId", "name email department")
+      .sort({ [sortBy]: sortOrder === "asc" ? 1 : -1 })
+      .skip(skip)
+      .limit(limit),
+    Task.countDocuments(filter),
+  ]);
+
+  return {
+    tasks,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 };
 
 export const getTaskById = async (taskId: string) => {

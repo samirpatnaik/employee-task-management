@@ -1,5 +1,8 @@
 export type taskPriority = 'low' | 'medium' | 'high';
 export type taskStatus = 'todo' | 'in-progress' | 'completed';
+export type TaskSortField = 'createdAt' | 'updatedAt' | 'title' | 'status' | 'priority' | 'dueDate';
+
+export type TaskSortOrder = 'asc' | 'desc';
 
 export interface TaskEmployee {
   _id: string;
@@ -39,7 +42,15 @@ export interface UpdateTaskDto {
 
 export interface TaskListResponse {
   success: boolean;
-  data: Task[];
+  data: {
+    tasks: Task[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  };
   message: string;
 }
 

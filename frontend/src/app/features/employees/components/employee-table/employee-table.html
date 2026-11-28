@@ -1,12 +1,15 @@
 <table>
+  <caption>
+    Employee records
+  </caption>
   <thead>
     <tr>
-      <th>Name</th>
-      <th>Email</th>
-      <th>Department</th>
-      <th>Designation</th>
-      <th>Status</th>
-      <th>Actions</th>
+      <th scope="col">Name</th>
+      <th scope="col">Email</th>
+      <th scope="col">Department</th>
+      <th scope="col">Designation</th>
+      <th scope="col">Status</th>
+      <th scope="col">Actions</th>
     </tr>
   </thead>
 
@@ -15,15 +18,20 @@
       <tr>
         <td>{{ employee.name }}</td>
         <td>{{ employee.email }}</td>
-        <td>{{ employee.department }}</td>
-        <td>{{ employee.designation }}</td>
+        <td>{{ employee.department || 'Not specified' }}</td>
+        <td>{{ employee.designation || 'Not specified' }}</td>
         <td>{{ employee.status }}</td>
         <td>
           <button type="button" (click)="viewEmployee.emit(employee._id)">View</button>
           <button type="button" (click)="editEmployee.emit(employee._id)">Edit</button>
           <button
             type="button"
-            [disabled]="deletingEmployeeId() === employee._id"
+            [disabled]="!!deletingEmployeeId()"
+            [attr.aria-label]="
+              deletingEmployeeId() === employee._id
+                ? 'Deleting employee ' + employee.name
+                : 'Delete employee ' + employee.name
+            "
             (click)="deleteEmployee.emit(employee._id)"
           >
             {{ deletingEmployeeId() === employee._id ? 'Deleting...' : 'Delete' }}

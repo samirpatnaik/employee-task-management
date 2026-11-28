@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import asyncHandler from "../utils/asyncHandler";
 
 import * as taskService from "../services/task.service";
+import { taskQuerySchema } from "../validators/task-query.validator";
 
 export const createTaskController = asyncHandler(
   async (req: Request, res: Response) => {
@@ -16,11 +17,21 @@ export const createTaskController = asyncHandler(
 
 export const getAllTasksController = asyncHandler(
   async (req: Request, res: Response) => {
-    const tasks = await taskService.getAllTasks();
+    const { page, limit, search, status, priority, sortBy, sortOrder } =
+      taskQuerySchema.parse(res.locals.query);
+    const result = await taskService.getAllTasks(
+      page,
+      limit,
+      search,
+      status,
+      priority,
+      sortBy,
+      sortOrder,
+    );
     res.status(200).json({
       success: true,
       message: "Tasks retrieved successfully",
-      data: tasks,
+      data: result,
     });
   },
 );

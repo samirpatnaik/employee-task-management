@@ -1,24 +1,25 @@
+@let response = employee$ | async;
+
 <h1>Employee Details</h1>
+
 <button type="button" (click)="onBackToList()">Back to Employees</button>
-
-@if (error()) {
-  <p>{{ error() }}</p>
+@if (deleteError()) {
+  <p role="alert">{{ deleteError() }}</p>
 }
-
 @if (loading()) {
-  <p>Loading employee details...</p>
-}
-@if (notfound()) {
-  <p>Employee not found.</p>
-}
+  <p role="status" aria-live="polite">Loading employee details...</p>
+} @else if (error()) {
+  <p role="alert">{{ error() }}</p>
+  <button type="button" (click)="retryEmployeeDetails()">Retry</button>
+} @else if (notfound()) {
+  <p role="status">Employee not found.</p>
+} @else if (response) {
+  <button type="button" [disabled]="deleting()" (click)="onEditEmployee()">Edit Employee</button>
 
-@if (employee$ | async; as response) {
-  <button type="button" [disabled]="deleting() || loading()" (click)="onEditEmployee()">
-    Edit Employee
-  </button>
-  <button type="button" [disabled]="deleting() || loading()" (click)="onDeleteEmployee()">
+  <button type="button" [disabled]="deleting()" (click)="onDeleteEmployee()">
     {{ deleting() ? 'Deleting...' : 'Delete Employee' }}
   </button>
+
   <h2>{{ response.data.name }}</h2>
 
   <div>
@@ -28,6 +29,4 @@
     <p><strong>Designation:</strong> {{ response.data.designation }}</p>
     <p><strong>Status:</strong> {{ response.data.status }}</p>
   </div>
-} @else {
-  <p>Employee not found.</p>
 }

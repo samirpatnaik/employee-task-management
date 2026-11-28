@@ -1,7 +1,16 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 
 import * as TaskModel from '../models/task.model';
+
+type TaskSortField =
+  | 'createdAt'
+  | 'updatedAt'
+  | 'title'
+  | 'status'
+  | 'priority'
+  | 'dueDate';
+type TaskSortOrder = 'asc' | 'desc';
 
 @Injectable({
   providedIn: 'root',
@@ -11,8 +20,26 @@ export class TaskService {
 
   private apiUrl = 'http://localhost:3000/api/tasks'; // Adjust the URL as needed
 
-  getAllTasks() {
-    return this.http.get<TaskModel.TaskListResponse>(this.apiUrl);
+  getAllTasks(
+    page = 1,
+    limit = 10,
+    search?: string,
+    status?: TaskModel.taskStatus,
+    priority?: TaskModel.taskPriority,
+    sortBy: TaskSortField = 'createdAt',
+    sortOrder: TaskSortOrder = 'desc',
+  ) {
+    let params = new HttpParams()
+      .set('page', page)
+      .set('limit', limit)
+      .set('sortBy', sortBy)
+      .set('sortOrder', sortOrder);
+
+    if (search) params = params.set('search', search);
+    if (status) params = params.set('status', status);
+    if (priority) params = params.set('priority', priority);
+
+    return this.http.get<TaskModel.TaskListResponse>(this.apiUrl, { params });
   }
 
   getTaskById(taskId: string) {

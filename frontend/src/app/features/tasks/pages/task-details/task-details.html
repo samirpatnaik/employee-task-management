@@ -1,0 +1,34 @@
+<section class="task-details">
+  <h1>Task Details</h1>
+
+  @if (isLoading()) {
+    <p role="status" aria-live="polite">Loading task details...</p>
+  } @else if (error()) {
+    <p role="alert">{{ error() }}</p>
+    <button type="button" (click)="retryTaskDetails()">Retry</button>
+  } @else if (!task()) {
+    <p role="status">No task details found.</p>
+  } @else {
+    <div class="task-info">
+      <h2>{{ task()!.title }}</h2>
+      <p>{{ task()!.description }}</p>
+
+      <dl>
+        <dt>Status</dt>
+        <dd>{{ task()!.status }}</dd>
+
+        <dt>Priority</dt>
+        <dd>{{ task()!.priority }}</dd>
+
+        <dt>Employee name</dt>
+        <dd>{{ task()!.employeeId?.name ?? 'Not assigned' }}</dd>
+
+        <dt>Employee email</dt>
+        <dd>{{ task()!.employeeId?.email ?? 'Not available' }}</dd>
+
+        <dt>Due Date</dt>
+        <dd>{{ task()!.dueDate ? (task()!.dueDate | date: 'medium') : 'Not specified' }}</dd>
+      </dl>
+    </div>
+  }
+</section>

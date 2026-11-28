@@ -1,69 +1,114 @@
 <h1>{{ isEditMode ? 'Edit Employee' : 'Create Employee' }}</h1>
-@if (error()) {
-  <p>{{ error() }}</p>
+
+@if (isLoadingEmployee()) {
+  <p role="status" aria-live="polite">Loading employee details...</p>
+} @else if (loadError()) {
+  <p role="alert">{{ loadError() }}</p>
+  <button type="button" (click)="retryEmployeeLoading()">Retry</button>
+} @else {
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  <form [formGroup]="employeeForm" (ngSubmit)="onSubmit()">
+    <div>
+      <label for="name">Name:</label>
+      <input
+        id="name"
+        formControlName="name"
+        [attr.aria-invalid]="
+          employeeForm.controls.name.invalid && employeeForm.controls.name.touched
+        "
+        aria-describedby="name-error"
+      />
+
+      @if (employeeForm.controls.name.touched && employeeForm.controls.name.invalid) {
+        <div id="name-error" role="alert">
+          @if (employeeForm.controls.name.hasError('required')) {
+            <p>Name is required.</p>
+          } @else if (employeeForm.controls.name.hasError('minlength')) {
+            <p>Name must be at least 2 characters long.</p>
+          } @else if (employeeForm.controls.name.hasError('maxlength')) {
+            <p>Name cannot exceed 100 characters.</p>
+          }
+        </div>
+      }
+    </div>
+    <div>
+      <label for="email">Email:</label>
+      <input
+        id="email"
+        formControlName="email"
+        [attr.aria-invalid]="
+          employeeForm.controls.email.invalid && employeeForm.controls.email.touched
+        "
+        aria-describedby="email-error"
+      />
+
+      @if (employeeForm.controls.email.touched && employeeForm.controls.email.invalid) {
+        <div id="email-error" role="alert">
+          @if (employeeForm.controls.email.hasError('required')) {
+            <p>Email is required.</p>
+          } @else if (employeeForm.controls.email.hasError('email')) {
+            <p>Please enter a valid email address.</p>
+          }
+        </div>
+      }
+    </div>
+    <div>
+      <label for="phone">Phone:</label>
+      <input id="phone" formControlName="phone" />
+    </div>
+    <div>
+      <label for="department">Department:</label>
+      <input
+        id="department"
+        formControlName="department"
+        [attr.aria-invalid]="
+          employeeForm.controls.department.invalid && employeeForm.controls.department.touched
+        "
+        aria-describedby="department-error"
+      />
+
+      @if (employeeForm.controls.department.touched && employeeForm.controls.department.invalid) {
+        <div id="department-error" role="alert">
+          @if (employeeForm.controls.department.hasError('required')) {
+            <p>Department is required.</p>
+          } @else if (employeeForm.controls.department.hasError('minlength')) {
+            <p>Department must be at least 2 characters long.</p>
+          }
+        </div>
+      }
+    </div>
+    <div>
+      <label for="designation">Designation:</label>
+      <input
+        id="designation"
+        formControlName="designation"
+        [attr.aria-invalid]="
+          employeeForm.controls.designation.invalid && employeeForm.controls.designation.touched
+        "
+        aria-describedby="designation-error"
+      />
+
+      @if (employeeForm.controls.designation.touched && employeeForm.controls.designation.invalid) {
+        <div id="designation-error" role="alert">
+          @if (employeeForm.controls.designation.hasError('required')) {
+            <p>Designation is required.</p>
+          } @else if (employeeForm.controls.designation.hasError('minlength')) {
+            <p>Designation must be at least 2 characters long.</p>
+          }
+        </div>
+      }
+    </div>
+    @if (saving()) {
+      <p role="status" aria-live="polite">Saving employee...</p>
+    }
+    <button
+      type="submit"
+      [disabled]="saving() || isLoadingEmployee() || !!loadError() || employeeForm.invalid"
+    >
+      {{ saving() ? 'Saving...' : 'Save Employee' }}
+    </button>
+    <button type="button" [disabled]="saving()" (click)="onCancel()">Cancel</button>
+  </form>
 }
-<form [formGroup]="employeeForm" (ngSubmit)="onSubmit()">
-  <div>
-    <label for="name">Name:</label>
-    <input id="name" formControlName="name" />
-    @if (employeeForm.controls.name.hasError('required') && employeeForm.controls.name.touched) {
-      <p>Name is required.</p>
-    }
-    @if (employeeForm.controls.name.hasError('minlength') && employeeForm.controls.name.touched) {
-      <p>Name must be at least 2 characters long.</p>
-    }
-    @if (employeeForm.controls.name.hasError('maxlength') && employeeForm.controls.name.touched) {
-      <p>Name cannot exceed 100 characters.</p>
-    }
-  </div>
-  <div>
-    <label for="email">Email:</label>
-    <input id="email" formControlName="email" />
-    @if (employeeForm.controls.email.hasError('required') && employeeForm.controls.email.touched) {
-      <p>Email is required.</p>
-    }
-    @if (employeeForm.controls.email.hasError('email') && employeeForm.controls.email.touched) {
-      <p>Please enter a valid email address.</p>
-    }
-  </div>
-  <div>
-    <label for="phone">Phone:</label>
-    <input id="phone" formControlName="phone" />
-  </div>
-  <div>
-    <label for="department">Department:</label>
-    <input id="department" formControlName="department" />
-    @if (
-      employeeForm.controls.department.hasError('required') &&
-      employeeForm.controls.department.touched
-    ) {
-      <p>Department is required.</p>
-    }
-    @if (
-      employeeForm.controls.department.hasError('minlength') &&
-      employeeForm.controls.department.touched
-    ) {
-      <p>Department must be at least 2 characters long.</p>
-    }
-  </div>
-  <div>
-    <label for="designation">Designation:</label>
-    <input id="designation" formControlName="designation" />
-    @if (
-      employeeForm.controls.designation.hasError('required') &&
-      employeeForm.controls.designation.touched
-    ) {
-      <p>Designation is required.</p>
-    }
-    @if (
-      employeeForm.controls.designation.hasError('minlength') &&
-      employeeForm.controls.designation.touched
-    ) {
-      <p>Designation must be at least 2 characters long.</p>
-    }
-  </div>
-  <button type="submit" [disabled]="saving()">
-    {{ saving() ? 'Saving...' : 'Save Employee' }}
-  </button>
-  <button type="button" [disabled]="saving()" (click)="onCancel()">Cancel</button>
-</form>

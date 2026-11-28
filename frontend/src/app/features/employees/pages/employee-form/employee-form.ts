@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { EmployeeService } from '../../services/employee.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -16,11 +17,14 @@ export class EmployeeForm {
   private readonly employeeService = inject(EmployeeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   employeeId = this.route.snapshot.paramMap.get('id');
   isEditMode = !!this.employeeId;
   saving = signal(false);
   error = signal('');
+  isLoadingEmployee = signal(false);
+  loadError = signal('');
 
   constructor() {
     if (this.employeeId) {
@@ -29,23 +33,35 @@ export class EmployeeForm {
   }
 
   loadEmployeeDetails() {
-    this.employeeService.getEmployeeById(this.employeeId!).subscribe({
-      next: (response) => {
-        if (response && response.data) {
-          const employee = response.data;
-          this.employeeForm.patchValue({
-            name: employee.name,
-            email: employee.email,
-            phone: employee.phone,
-            department: employee.department,
-            designation: employee.designation,
-          });
-        }
-      },
-      error: (error) => {
-        console.error('Error fetching employee details:', error);
-      },
-    });
+    this.isLoadingEmployee.set(true);
+    this.loadError.set('');
+
+    this.employeeService
+      .getEmployeeById(this.employeeId!)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoadingEmployee.set(false)),
+      )
+      .subscribe({
+        next: (response) => {
+          if (response?.data) {
+            const employee = response.data;
+
+            this.employeeForm.patchValue({
+              name: employee.name,
+              email: employee.email,
+              phone: employee.phone,
+              department: employee.department,
+              designation: employee.designation,
+            });
+          }
+        },
+        error: (error) => {
+          this.loadError.set(
+            error?.error?.message ?? 'Unable to load employee details. Please try again.',
+          );
+        },
+      });
   }
 
   employeeForm = this.fb.nonNullable.group({
@@ -61,11 +77,22 @@ export class EmployeeForm {
     else this.router.navigate(['/employees']);
   }
 
+  retryEmployeeLoading() {
+    if (this.employeeId) {
+      this.loadEmployeeDetails();
+    }
+  }
+
   onSubmit() {
+    if (this.saving() || this.isLoadingEmployee() || this.loadError()) {
+      return;
+    }
+
     if (this.employeeForm.invalid) {
       this.employeeForm.markAllAsTouched();
       return;
     }
+
     this.error.set('');
     this.saving.set(true);
     const formData = this.employeeForm.getRawValue();
@@ -73,7 +100,11 @@ export class EmployeeForm {
     if (this.isEditMode && this.employeeId) {
       this.employeeService
         .updateEmployee(this.employeeId, formData)
-        .pipe(finalize(() => this.saving.set(false)))
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.saving.set(false)),
+        )
+
         .subscribe({
           next: (response) => {
             this.router.navigate(['/employees', this.employeeId]);
@@ -86,7 +117,10 @@ export class EmployeeForm {
     } else {
       this.employeeService
         .createEmployee(formData)
-        .pipe(finalize(() => this.saving.set(false)))
+        .pipe(
+          takeUntilDestroyed(this.destroyRef),
+          finalize(() => this.saving.set(false)),
+        )
         .subscribe({
           next: () => {
             this.router.navigate(['/employees']);

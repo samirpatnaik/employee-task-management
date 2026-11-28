@@ -1,26 +1,26 @@
 # Employee & Task Management System
 
-A full-stack web application for managing employee records and organizing tasks, built with the MEAN stack — MongoDB, Express.js, Angular, and Node.js.
+A full-stack application for managing employee records and tracking tasks, built with the **MEAN stack**: MongoDB, Express.js, Angular, and Node.js.
 
-**Status:** 🚧 Under active development
+**Project status:** Core Employee and Task workflows implemented; integration/regression testing and further hardening are ongoing.
 
 ## Overview
 
-The Employee & Task Management System is a full-stack project designed to bring employee management and task tracking into a single web application.
+The Employee & Task Management System brings employee management and task tracking into one application. It uses a modular Angular frontend and a TypeScript-based Express backend, with MongoDB for persistence.
 
-The project focuses on building a maintainable application with a modular Angular frontend, a TypeScript-based Node.js backend, RESTful APIs, request validation, and structured error handling.
-
-This project is also an opportunity to explore modern development practices, software architecture, testing, and AI-assisted coding workflows.
+The project emphasizes maintainable architecture, type safety, REST API design, request validation, accessible UI states, and incremental testing.
 
 ## Technology Stack
 
 ### Frontend
-- Angular
+- Angular 22
 - TypeScript
 - SCSS
-- Angular Router
-- HTTP-based REST API integration
-- Component-based application architecture
+- Angular Router with lazy-loaded feature routes
+- Angular Signals for component state
+- RxJS for asynchronous workflows and reactive data handling
+- Reactive Forms
+- Angular `HttpClient` for REST API integration
 
 ### Backend
 - Node.js
@@ -28,15 +28,105 @@ This project is also an opportunity to explore modern development practices, sof
 - TypeScript
 - MongoDB
 - Mongoose
-- Request validation
-- Centralized error handling
+- Zod request validation
 - RESTful API architecture
+- Centralized error-handling middleware
 
 ### Development Tools
 - Git and GitHub
 - Visual Studio Code
 - npm
 - Prettier
+- Postman for API testing
+
+## Features
+
+### Employee Management
+
+- Create, view, update, and delete employee records.
+- Employee list with server-backed search, filtering, and pagination.
+- Employee details page.
+- Reusable employee table component.
+- Reactive employee forms with validation and field-level feedback.
+- Loading, error, empty, and retry states.
+- Delete confirmation and success/error feedback.
+- Pagination handling when a deletion leaves the current page empty.
+
+### Task Management
+
+- Create, view, update, and delete tasks.
+- Assign tasks to employees through the employee relationship.
+- View task details, including the assigned employee.
+- Set task status:
+  - `todo`
+  - `in-progress`
+  - `completed`
+- Set task priority:
+  - `low`
+  - `medium`
+  - `high`
+- Optional task due date.
+- Shared task form for create and edit workflows.
+- Task list search across title and description.
+- Filter tasks by status and priority.
+- Sort tasks by supported fields in ascending or descending order.
+- Server-side pagination.
+- Loading, error, empty, retry, and deletion feedback states.
+
+### API Validation and Error Handling
+
+- Validate request bodies, query parameters, and route parameters.
+- Validate task list query parameters, including page, limit, search, status, priority, sort field, and sort order.
+- Return structured validation errors with field names and messages.
+- Handle common API errors, including invalid IDs, missing records, model validation failures, duplicate values, and unexpected server errors.
+- Use a consistent response envelope for successful API responses:
+
+```json
+{
+  "success": true,
+  "message": "Operation completed successfully",
+  "data": {}
+}
+```
+
+Error responses use `success: false` and provide a message; validation responses can also include an `errors` array.
+
+## Task List Query Options
+
+The task list API supports server-side query parameters:
+
+| Parameter | Purpose | Supported values / default |
+|---|---|---|
+| `page` | Page number | Integer, minimum `1`, default `1` |
+| `limit` | Records per page | Integer from `1` to `100`, default `10` |
+| `search` | Search task title and description | Optional, case-insensitive |
+| `status` | Filter by task status | `todo`, `in-progress`, `completed` |
+| `priority` | Filter by task priority | `low`, `medium`, `high` |
+| `sortBy` | Field used for sorting | `createdAt`, `updatedAt`, `title`, `status`, `priority`, `dueDate`; default `createdAt` |
+| `sortOrder` | Sort direction | `asc` or `desc`; default `desc` |
+
+Search, filters, sorting, and pagination are handled by the backend rather than by loading the complete task collection into the browser.
+
+## API Overview
+
+The backend exposes REST endpoints for the Employee and Task resources. The route files are the source of truth for the exact paths and any additional endpoint-specific behavior.
+
+Typical resource operations include:
+
+| Resource | HTTP method | Operation |
+|---|---|---|
+| Employees | `GET` | Retrieve employee records |
+| Employees | `GET` | Retrieve one employee |
+| Employees | `POST` | Create an employee |
+| Employees | `PATCH` | Update an employee |
+| Employees | `DELETE` | Delete an employee |
+| Tasks | `GET` | Retrieve tasks, with query options |
+| Tasks | `GET` | Retrieve one task |
+| Tasks | `POST` | Create a task |
+| Tasks | `PATCH` | Update a task |
+| Tasks | `DELETE` | Delete a task |
+
+Check `backend/src/routes/` for the configured base paths and route definitions.
 
 ## Project Structure
 
@@ -60,41 +150,33 @@ employee-task-management/
 ├── frontend/
 │   ├── src/
 │   │   └── app/
-│   │       └── features/
-│   │           ├── employees/
-│   │           └── tasks/
+│   │       ├── features/
+│   │       │   ├── employees/
+│   │       │   │   ├── components/
+│   │       │   │   ├── models/
+│   │       │   │   ├── pages/
+│   │       │   │   └── services/
+│   │       │   └── tasks/
+│   │       │       ├── models/
+│   │       │       ├── pages/
+│   │       │       └── services/
+│   │       └── app.routes.ts
 │   ├── angular.json
 │   └── package.json
 │
 └── README.md
 ```
 
-## Current Features and Implementation
-
-The application is being developed incrementally.
-
-The current codebase includes:
-
-- Employee-related models, services, controllers, routes, and validation.
-- Task-related models, services, controllers, routes, and validation.
-- Angular employee list, details, and form components.
-- Angular task-list functionality.
-- REST API integration between the frontend and backend.
-- Backend request-validation middleware and centralized error handling.
-- Unit-test files for selected frontend components and services.
-
-The completeness and runtime behavior of individual features are still being verified.
+The feature folders separate Employee and Task functionality. Within the backend, controllers handle HTTP requests, services contain application logic, models define MongoDB documents, and validators/middleware handle incoming request validation and errors.
 
 ## Getting Started
 
 ### Prerequisites
 
-Install the following tools before running the application:
-
 - Node.js and npm
-- MongoDB, running locally or through an accessible MongoDB service
-- Angular CLI compatible with the version specified by the project
+- MongoDB running locally or an accessible MongoDB service
 - Git
+- Angular CLI compatible with the Angular version used by the project
 
 ### 1. Clone the repository
 
@@ -103,78 +185,94 @@ git clone https://github.com/samirpatnaik/employee-task-management.git
 cd employee-task-management
 ```
 
-### 2. Configure the backend
+### 2. Configure and install the backend
 
 ```bash
 cd backend
 npm install
 ```
 
-Create a `.env` file using `.env.example` as a reference.
+Create a `.env` file in the backend directory using `.env.example` as a reference. Configure the MongoDB connection string and server port using the variable names expected by the backend configuration.
 
-Configure the environment variables required by the backend, including the MongoDB connection string and server port. Use your actual variable names as defined in the application.
-
-### 3. Start the backend
-
-Check the scripts available in `backend/package.json`:
+Start the backend using the development script defined in `backend/package.json`. To see the available scripts:
 
 ```bash
 npm run
 ```
 
-Run the appropriate development script listed there.
+### 3. Install and start the frontend
 
-### 4. Start the frontend
-
-Open another terminal:
+Open a second terminal:
 
 ```bash
 cd frontend
 npm install
+```
+
+List the available scripts:
+
+```bash
 npm run
 ```
 
-Run the appropriate development script listed in `frontend/package.json`.
+Start the Angular development server using the script defined in `frontend/package.json`.
 
-The exact commands and configuration may evolve as development progresses.
+### 4. Open the application
 
-## Development Goals
+Open the local frontend URL printed by the Angular development server. Ensure the backend is running and the frontend API configuration points to the correct backend address.
 
-Planned development and improvement areas include:
+> Exact script names, ports, and environment variable names are defined by the current project configuration. Refer to the package files and `.env.example` rather than assuming defaults.
 
-- Completing employee management workflows.
-- Completing task management workflows.
-- Strengthening reactive forms and client-side validation.
-- Improving loading, error, and empty states.
-- Expanding unit and integration test coverage.
-- Improving API consistency and application reliability.
-- Reviewing security, configuration, and error handling.
-- Documenting API endpoints and deployment procedures.
+## Validation and Testing
 
-These goals will be updated as implementation progresses.
+The implemented workflows have been exercised during development, including:
+
+- Employee and Task create, read, update, and delete operations.
+- Task assignment to an employee.
+- Task search, status/priority filtering, sorting, and pagination.
+- API validation for invalid query parameters, request payloads, and IDs.
+- Handling missing records and backend failures.
+- Frontend loading/error states, retry behavior, and deletion feedback.
+- Pagination behavior after deleting the final record on a page.
+
+Selected Angular components include unit-test files. Run the test scripts defined in the relevant `package.json` files to execute the current automated test suites.
 
 ## Development Practices
 
 The project aims to follow these practices:
 
-- Separation of concerns between controllers, services, models, and routes.
-- Type-safe development with TypeScript.
-- Validation of incoming API requests.
-- Centralized backend error handling.
+- Separation of concerns across routes, controllers, services, models, and validators.
+- Type-safe application development with TypeScript.
+- Schema-based validation of incoming API requests.
+- Consistent API response structures and centralized error handling.
 - Reusable Angular components and services.
-- Version control with Git.
-- Incremental implementation and testing.
+- Angular Signals for local state and RxJS for asynchronous streams.
+- Subscription cleanup using Angular lifecycle-aware RxJS utilities.
+- Accessible status, alert, and form-validation feedback.
+- Server-side filtering, sorting, and pagination for task lists.
+- Incremental implementation, manual API checks, and regression testing.
+
+## Current Development Focus
+
+The main Employee and Task workflows and their frontend quality improvements have been implemented. The next development focus is:
+
+- End-to-end integration and regression testing across Employee and Task workflows.
+- Reviewing edge cases and relationship consistency.
+- Further backend security and performance review.
+- Expanding automated unit and integration test coverage.
+- Reviewing deployment configuration and documentation.
 
 ## Security Notes
 
 - Never commit real `.env` files, passwords, API keys, access tokens, or database credentials.
 - Use `.env.example` only for placeholder configuration.
-- Keep dependencies and generated build output out of version control.
+- Keep generated build output and dependency directories out of version control.
 - Use synthetic data for development and demonstrations.
+- Review authorization, authentication, input validation, and production configuration before deploying the application.
 
-## Project Ownership and License
+## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
 ## Author
 
@@ -186,4 +284,4 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 ---
 
-*This project is under active development. Features, setup instructions, and architecture may change as implementation progresses.*
+*This project is under active development. Features, setup instructions, and architecture may evolve as implementation and testing continue.*
