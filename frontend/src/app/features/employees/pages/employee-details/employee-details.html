@@ -1,32 +1,156 @@
 @let response = employee$ | async;
 
-<h1>Employee Details</h1>
-
-<button type="button" (click)="onBackToList()">Back to Employees</button>
-@if (deleteError()) {
-  <p role="alert">{{ deleteError() }}</p>
-}
-@if (loading()) {
-  <p role="status" aria-live="polite">Loading employee details...</p>
-} @else if (error()) {
-  <p role="alert">{{ error() }}</p>
-  <button type="button" (click)="retryEmployeeDetails()">Retry</button>
-} @else if (notfound()) {
-  <p role="status">Employee not found.</p>
-} @else if (response) {
-  <button type="button" [disabled]="deleting()" (click)="onEditEmployee()">Edit Employee</button>
-
-  <button type="button" [disabled]="deleting()" (click)="onDeleteEmployee()">
-    {{ deleting() ? 'Deleting...' : 'Delete Employee' }}
+<section class="employee-details-page" aria-labelledby="employee-details-title">
+  <button class="back-link" type="button" (click)="onBackToList()">
+    <span aria-hidden="true">←</span> Back to Employees
   </button>
 
-  <h2>{{ response.data.name }}</h2>
+  @if (deleteError()) {
+    <div class="feedback error-feedback" role="alert">{{ deleteError() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="feedback success-feedback" role="status" aria-live="polite">{{ successMessage() }}</div>
+  }
 
-  <div>
-    <p><strong>Email:</strong> {{ response.data.email }}</p>
-    <p><strong>Phone:</strong> {{ response.data.phone }}</p>
-    <p><strong>Department:</strong> {{ response.data.department }}</p>
-    <p><strong>Designation:</strong> {{ response.data.designation }}</p>
-    <p><strong>Status:</strong> {{ response.data.status }}</p>
-  </div>
-}
+  @if (loading()) {
+    <div class="loading-card" role="status" aria-live="polite" aria-busy="true"><span class="loading-spinner" aria-hidden="true"></span>Loading employee details…</div>
+  } @else if (error()) {
+    <section class="state-card" role="alert">
+      <span class="state-icon error-icon" aria-hidden="true">!</span>
+      <h1>Employee details unavailable</h1>
+      <p>{{ error() }}</p>
+      <button class="primary-button" type="button" (click)="retryEmployeeDetails()">Try again</button>
+    </section>
+  } @else if (notfound()) {
+    <section class="state-card">
+      <span class="state-icon" aria-hidden="true">?</span>
+      <h1>Employee not found</h1>
+      <p>This employee may have been removed or the link may be incorrect.</p>
+      <button class="secondary-button" type="button" (click)="onBackToList()">Back to Employees</button>
+    </section>
+  } @else if (response; as employeeResponse) {
+    <header class="profile-card">
+      <div class="profile-identity">
+        <div class="avatar" aria-hidden="true">{{ initials(employeeResponse.data.name) }}</div>
+        <div class="profile-copy">
+          <p class="eyebrow">EMPLOYEE PROFILE</p>
+          <h1 id="employee-details-title">{{ employeeResponse.data.name }}</h1>
+          <p class="profile-role">{{ employeeResponse.data.designation }} <span aria-hidden="true">·</span> {{ employeeResponse.data.department }}</p>
+          <span class="status-badge" [class.status-active]="employeeResponse.data.status === 'active'" [class.status-inactive]="employeeResponse.data.status === 'inactive'">
+            <span class="status-dot" aria-hidden="true"></span>
+            {{ employeeResponse.data.status === 'active' ? 'Active' : 'Inactive' }}
+          </span>
+        </div>
+      </div>
+      <div class="profile-actions">
+        <button class="primary-button" type="button" (click)="onEditEmployee()" [disabled]="deleting()">Edit Employee</button>
+        <button class="danger-button" type="button" (click)="onDeleteEmployee()" [disabled]="deleting()">{{ deleting() ? 'Deleting…' : 'Delete Employee' }}</button>
+      </div>
+    </header>
+
+    <div class="details-grid">
+      <section class="content-card information-card" aria-labelledby="information-title">
+        <div class="card-heading">
+          <div><p class="panel-eyebrow">PROFILE</p><h2 id="information-title">Employee information</h2></div>
+        </div>
+        <dl class="information-list">
+          <div class="information-row">
+            <dt>Full name</dt>
+            <dd>{{ employeeResponse.data.name }}</dd>
+          </div>
+          <div class="information-row">
+            <dt>Email address</dt>
+            <dd><a [href]="'mailto:' + employeeResponse.data.email">{{ employeeResponse.data.email }}</a></dd>
+          </div>
+          @if (employeeResponse.data.phone) {
+            <div class="information-row">
+              <dt>Phone number</dt>
+              <dd><a [href]="'tel:' + employeeResponse.data.phone">{{ employeeResponse.data.phone }}</a></dd>
+            </div>
+          }
+          <div class="information-row">
+            <dt>Department</dt>
+            <dd>{{ employeeResponse.data.department || 'Not specified' }}</dd>
+          </div>
+          <div class="information-row">
+            <dt>Designation</dt>
+            <dd>{{ employeeResponse.data.designation || 'Not specified' }}</dd>
+          </div>
+          <div class="information-row">
+            <dt>Employment status</dt>
+            <dd>{{ employeeResponse.data.status === 'active' ? 'Active' : 'Inactive' }}</dd>
+          </div>
+          @if (employeeResponse.data.createdAt) {
+            <div class="information-row">
+              <dt>Record created</dt>
+              <dd>{{ employeeResponse.data.createdAt | date:'MMM d, y':'UTC' }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+
+      <section class="content-card tasks-card" aria-labelledby="assigned-tasks-title">
+        @let taskResponse = tasks$ | async;
+        <div class="card-heading">
+          <div><p class="panel-eyebrow">WORKLOAD</p><h2 id="assigned-tasks-title">Assigned tasks</h2></div>
+          @if (taskTotal() > 0) { <span class="count-pill">{{ taskTotal() }} tasks</span> }
+        </div>
+        @if (tasksLoading()) {
+          <div class="tasks-loading" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span>Loading assigned tasks…</div>
+        } @else if (tasksError()) {
+          <div class="tasks-message" role="alert">
+            <p>{{ tasksError() }}</p>
+            <button class="text-button" type="button" (click)="retryAssignedTasks()">Retry</button>
+          </div>
+        } @else if (taskResponse) {
+          @if (taskResponse.data.tasks.length > 0) {
+            <div class="assigned-task-list">
+              @for (task of taskResponse.data.tasks; track task._id) {
+                <a class="task-row" [routerLink]="['/tasks', task._id]">
+                  <span class="task-main">
+                    <strong>{{ task.title }}</strong>
+                    <span class="task-meta">
+                      <span class="task-status" [class.status-todo]="task.status === 'todo'" [class.status-progress]="task.status === 'in-progress'" [class.status-completed]="task.status === 'completed'">{{ task.status === 'todo' ? 'To do' : task.status === 'in-progress' ? 'In progress' : 'Completed' }}</span>
+                      <span class="task-priority" [class.priority-low]="task.priority === 'low'" [class.priority-medium]="task.priority === 'medium'" [class.priority-high]="task.priority === 'high'">{{ task.priority }} priority</span>
+                    </span>
+                  </span>
+                  <span class="task-due">{{ task.dueDate ? (task.dueDate | date:'MMM d, y':'UTC') : 'No due date' }}</span>
+                  <span class="task-open" aria-hidden="true">↗</span>
+                </a>
+              }
+            </div>
+            @if (taskResponse.data.pagination.totalPages > 1) {
+              <nav class="task-pagination" aria-label="Assigned task pagination">
+                <span>Showing {{ taskFirstVisible(taskResponse.data.pagination.total) }}–{{ taskLastVisible(taskResponse.data.pagination.total) }} of {{ taskResponse.data.pagination.total }}</span>
+                <div>
+                  <button type="button" class="page-button" [disabled]="taskPage() === 1 || tasksLoading()" (click)="taskPage.set(taskPage() - 1)">Previous</button>
+                  <button type="button" class="page-button" [disabled]="taskPage() === taskResponse.data.pagination.totalPages || tasksLoading()" (click)="taskPage.set(taskPage() + 1)">Next</button>
+                </div>
+              </nav>
+            }
+          } @else {
+            <div class="empty-tasks">
+              <span class="empty-icon" aria-hidden="true">✓</span>
+              <h3>No assigned tasks</h3>
+              <p>This employee has no tasks assigned right now.</p>
+            </div>
+          }
+        }
+      </section>
+    </div>
+  }
+  @if (confirmationOpen()) {
+    <app-confirmation-dialog
+      title="Delete employee?"
+      message="This will permanently remove this employee from the directory."
+      [itemDescription]="response?.data?.name ?? null"
+      confirmLabel="Delete Employee"
+      cancelLabel="Cancel"
+      loadingLabel="Deleting…"
+      [loading]="deleting()"
+      [errorMessage]="deleteError()"
+      (confirm)="confirmDelete()"
+      (cancel)="cancelDelete()"
+    />
+  }
+</section>

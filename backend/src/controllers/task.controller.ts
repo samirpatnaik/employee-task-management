@@ -17,7 +17,7 @@ export const createTaskController = asyncHandler(
 
 export const getAllTasksController = asyncHandler(
   async (req: Request, res: Response) => {
-    const { page, limit, search, status, priority, sortBy, sortOrder } =
+    const { page, limit, search, status, priority, employeeId, sortBy, sortOrder } =
       taskQuerySchema.parse(res.locals.query);
     const result = await taskService.getAllTasks(
       page,
@@ -27,6 +27,7 @@ export const getAllTasksController = asyncHandler(
       priority,
       sortBy,
       sortOrder,
+      employeeId,
     );
     res.status(200).json({
       success: true,

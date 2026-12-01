@@ -1,114 +1,104 @@
-<h1>{{ isEditMode ? 'Edit Employee' : 'Create Employee' }}</h1>
+<section class="employee-form-page" aria-labelledby="form-title">
+  <button class="back-link" type="button" (click)="onBackToEmployees()">
+    <span aria-hidden="true">←</span> Back to Employees
+  </button>
 
-@if (isLoadingEmployee()) {
-  <p role="status" aria-live="polite">Loading employee details...</p>
-} @else if (loadError()) {
-  <p role="alert">{{ loadError() }}</p>
-  <button type="button" (click)="retryEmployeeLoading()">Retry</button>
-} @else {
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">EMPLOYEE DIRECTORY</p>
+      <h1 id="form-title">{{ isEditMode ? 'Edit Employee' : 'Add Employee' }}</h1>
+      <p class="page-subtitle">{{ isEditMode ? 'Update this employee’s profile and employment information.' : 'Add a new member to your team directory.' }}</p>
+    </div>
+  </header>
+
   @if (error()) {
-    <p role="alert">{{ error() }}</p>
+    <div class="feedback error-feedback" role="alert">{{ error() }}</div>
   }
-  <form [formGroup]="employeeForm" (ngSubmit)="onSubmit()">
-    <div>
-      <label for="name">Name:</label>
-      <input
-        id="name"
-        formControlName="name"
-        [attr.aria-invalid]="
-          employeeForm.controls.name.invalid && employeeForm.controls.name.touched
-        "
-        aria-describedby="name-error"
-      />
 
-      @if (employeeForm.controls.name.touched && employeeForm.controls.name.invalid) {
-        <div id="name-error" role="alert">
-          @if (employeeForm.controls.name.hasError('required')) {
-            <p>Name is required.</p>
-          } @else if (employeeForm.controls.name.hasError('minlength')) {
-            <p>Name must be at least 2 characters long.</p>
-          } @else if (employeeForm.controls.name.hasError('maxlength')) {
-            <p>Name cannot exceed 100 characters.</p>
+  @if (isLoadingEmployee()) {
+    <section class="form-card loading-card" role="status" aria-live="polite" aria-busy="true">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      Loading employee details…
+    </section>
+  } @else if (loadError()) {
+    <section class="state-card" role="alert">
+      <span class="state-icon error-icon" aria-hidden="true">!</span>
+      <h2>Employee details unavailable</h2>
+      <p>{{ loadError() }}</p>
+      <div class="state-actions">
+        <button class="primary-button" type="button" (click)="retryEmployeeLoading()">Try again</button>
+        <button class="secondary-button" type="button" (click)="onCancel()">Cancel</button>
+      </div>
+    </section>
+  } @else {
+    <form class="form-card" [formGroup]="employeeForm" (ngSubmit)="onSubmit()" novalidate>
+      <section class="form-section" aria-labelledby="personal-title">
+        <div class="section-heading">
+          <span class="section-icon" aria-hidden="true">01</span>
+          <div>
+            <h2 id="personal-title">Personal information</h2>
+            <p>Basic contact details for this employee.</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="form-field">
+            <label for="name">Full name <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <input id="name" type="text" formControlName="name" autocomplete="name" placeholder="e.g. Avery Morgan" [attr.aria-invalid]="!!fieldError('name')" [attr.aria-describedby]="fieldError('name') ? 'name-error' : null" />
+            @if (fieldError('name'); as message) { <p id="name-error" class="field-error" role="alert">{{ message }}</p> }
+          </div>
+          <div class="form-field">
+            <label for="email">Email address <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <input id="email" type="email" formControlName="email" autocomplete="email" placeholder="name@company.com" [attr.aria-invalid]="!!fieldError('email')" [attr.aria-describedby]="fieldError('email') ? 'email-error' : null" />
+            @if (fieldError('email'); as message) { <p id="email-error" class="field-error" role="alert">{{ message }}</p> }
+          </div>
+          <div class="form-field">
+            <label for="phone">Phone number <span class="optional-label">Optional</span></label>
+            <input id="phone" type="tel" formControlName="phone" autocomplete="tel" placeholder="e.g. +1 555 0100" />
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section" aria-labelledby="employment-title">
+        <div class="section-heading">
+          <span class="section-icon" aria-hidden="true">02</span>
+          <div>
+            <h2 id="employment-title">Employment information</h2>
+            <p>Department, role and current employment status.</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="form-field">
+            <label for="department">Department <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <input id="department" type="text" formControlName="department" placeholder="e.g. Engineering" [attr.aria-invalid]="!!fieldError('department')" [attr.aria-describedby]="fieldError('department') ? 'department-error' : null" />
+            @if (fieldError('department'); as message) { <p id="department-error" class="field-error" role="alert">{{ message }}</p> }
+          </div>
+          <div class="form-field">
+            <label for="designation">Designation <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <input id="designation" type="text" formControlName="designation" placeholder="e.g. Product Designer" [attr.aria-invalid]="!!fieldError('designation')" [attr.aria-describedby]="fieldError('designation') ? 'designation-error' : null" />
+            @if (fieldError('designation'); as message) { <p id="designation-error" class="field-error" role="alert">{{ message }}</p> }
+          </div>
+          @if (isEditMode) {
+            <div class="form-field">
+              <label for="status">Employment status <span class="required-mark" aria-hidden="true">*</span></label>
+              <select id="status" formControlName="status">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
           }
         </div>
-      }
-    </div>
-    <div>
-      <label for="email">Email:</label>
-      <input
-        id="email"
-        formControlName="email"
-        [attr.aria-invalid]="
-          employeeForm.controls.email.invalid && employeeForm.controls.email.touched
-        "
-        aria-describedby="email-error"
-      />
+      </section>
 
-      @if (employeeForm.controls.email.touched && employeeForm.controls.email.invalid) {
-        <div id="email-error" role="alert">
-          @if (employeeForm.controls.email.hasError('required')) {
-            <p>Email is required.</p>
-          } @else if (employeeForm.controls.email.hasError('email')) {
-            <p>Please enter a valid email address.</p>
-          }
+      <footer class="form-actions">
+        <p><span class="required-mark" aria-hidden="true">*</span> Required fields</p>
+        <div class="action-buttons">
+          <button class="secondary-button" type="button" [disabled]="saving()" (click)="onCancel()">Cancel</button>
+          <button class="primary-button" type="submit" [disabled]="saving() || isLoadingEmployee()">
+            @if (saving()) { <span class="button-spinner" aria-hidden="true"></span> }
+            {{ saving() ? (isEditMode ? 'Updating…' : 'Saving…') : (isEditMode ? 'Update Employee' : 'Save Employee') }}
+          </button>
         </div>
-      }
-    </div>
-    <div>
-      <label for="phone">Phone:</label>
-      <input id="phone" formControlName="phone" />
-    </div>
-    <div>
-      <label for="department">Department:</label>
-      <input
-        id="department"
-        formControlName="department"
-        [attr.aria-invalid]="
-          employeeForm.controls.department.invalid && employeeForm.controls.department.touched
-        "
-        aria-describedby="department-error"
-      />
-
-      @if (employeeForm.controls.department.touched && employeeForm.controls.department.invalid) {
-        <div id="department-error" role="alert">
-          @if (employeeForm.controls.department.hasError('required')) {
-            <p>Department is required.</p>
-          } @else if (employeeForm.controls.department.hasError('minlength')) {
-            <p>Department must be at least 2 characters long.</p>
-          }
-        </div>
-      }
-    </div>
-    <div>
-      <label for="designation">Designation:</label>
-      <input
-        id="designation"
-        formControlName="designation"
-        [attr.aria-invalid]="
-          employeeForm.controls.designation.invalid && employeeForm.controls.designation.touched
-        "
-        aria-describedby="designation-error"
-      />
-
-      @if (employeeForm.controls.designation.touched && employeeForm.controls.designation.invalid) {
-        <div id="designation-error" role="alert">
-          @if (employeeForm.controls.designation.hasError('required')) {
-            <p>Designation is required.</p>
-          } @else if (employeeForm.controls.designation.hasError('minlength')) {
-            <p>Designation must be at least 2 characters long.</p>
-          }
-        </div>
-      }
-    </div>
-    @if (saving()) {
-      <p role="status" aria-live="polite">Saving employee...</p>
-    }
-    <button
-      type="submit"
-      [disabled]="saving() || isLoadingEmployee() || !!loadError() || employeeForm.invalid"
-    >
-      {{ saving() ? 'Saving...' : 'Save Employee' }}
-    </button>
-    <button type="button" [disabled]="saving()" (click)="onCancel()">Cancel</button>
-  </form>
-}
+      </footer>
+    </form>
+  }
+</section>

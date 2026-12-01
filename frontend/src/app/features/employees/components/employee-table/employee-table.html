@@ -1,41 +1,27 @@
-<table>
-  <caption>
-    Employee records
-  </caption>
+<table class="employee-table">
+  <caption class="visually-hidden">Employee records</caption>
   <thead>
     <tr>
-      <th scope="col">Name</th>
-      <th scope="col">Email</th>
-      <th scope="col">Department</th>
-      <th scope="col">Designation</th>
-      <th scope="col">Status</th>
-      <th scope="col">Actions</th>
+      <th scope="col"><button class="sort-button" type="button" (click)="sortChange.emit('name')" [attr.aria-label]="sortLabel('name')">Employee <span aria-hidden="true">{{ sortBy() === 'name' ? (sortOrder() === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+      <th scope="col"><button class="sort-button" type="button" (click)="sortChange.emit('email')" [attr.aria-label]="sortLabel('email')">Email <span aria-hidden="true">{{ sortBy() === 'email' ? (sortOrder() === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+      <th scope="col"><button class="sort-button" type="button" (click)="sortChange.emit('department')" [attr.aria-label]="sortLabel('department')">Department <span aria-hidden="true">{{ sortBy() === 'department' ? (sortOrder() === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+      <th scope="col"><button class="sort-button" type="button" (click)="sortChange.emit('designation')" [attr.aria-label]="sortLabel('designation')">Designation <span aria-hidden="true">{{ sortBy() === 'designation' ? (sortOrder() === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+      <th scope="col"><button class="sort-button" type="button" (click)="sortChange.emit('status')" [attr.aria-label]="sortLabel('status')">Status <span aria-hidden="true">{{ sortBy() === 'status' ? (sortOrder() === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th>
+      <th scope="col" class="actions-heading">Actions</th>
     </tr>
   </thead>
-
   <tbody>
     @for (employee of employees(); track employee._id) {
       <tr>
-        <td>{{ employee.name }}</td>
-        <td>{{ employee.email }}</td>
-        <td>{{ employee.department || 'Not specified' }}</td>
-        <td>{{ employee.designation || 'Not specified' }}</td>
-        <td>{{ employee.status }}</td>
-        <td>
-          <button type="button" (click)="viewEmployee.emit(employee._id)">View</button>
-          <button type="button" (click)="editEmployee.emit(employee._id)">Edit</button>
-          <button
-            type="button"
-            [disabled]="!!deletingEmployeeId()"
-            [attr.aria-label]="
-              deletingEmployeeId() === employee._id
-                ? 'Deleting employee ' + employee.name
-                : 'Delete employee ' + employee.name
-            "
-            (click)="deleteEmployee.emit(employee._id)"
-          >
-            {{ deletingEmployeeId() === employee._id ? 'Deleting...' : 'Delete' }}
-          </button>
+        <td data-label="Employee"><span class="employee-name">{{ employee.name }}</span></td>
+        <td data-label="Email"><a class="employee-email" [href]="'mailto:' + employee.email">{{ employee.email }}</a></td>
+        <td data-label="Department">{{ employee.department || 'Not specified' }}</td>
+        <td data-label="Designation">{{ employee.designation || 'Not specified' }}</td>
+        <td data-label="Status"><span class="status-badge" [class.status-active]="employee.status === 'active'" [class.status-inactive]="employee.status === 'inactive'"><span class="status-dot" aria-hidden="true"></span>{{ employee.status === 'active' ? 'Active' : 'Inactive' }}</span></td>
+        <td data-label="Actions" class="actions-cell">
+          <button class="action-button" type="button" (click)="viewEmployee.emit(employee._id)" [attr.aria-label]="'View ' + employee.name">View</button>
+          <button class="action-button" type="button" (click)="editEmployee.emit(employee._id)" [attr.aria-label]="'Edit ' + employee.name">Edit</button>
+          <button class="action-button delete-action" type="button" [disabled]="!!deletingEmployeeId()" [attr.aria-label]="deletingEmployeeId() === employee._id ? 'Deleting employee ' + employee.name : 'Delete employee ' + employee.name" (click)="deleteEmployee.emit(employee)">Delete</button>
         </td>
       </tr>
     }

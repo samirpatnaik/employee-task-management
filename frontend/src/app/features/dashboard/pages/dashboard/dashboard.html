@@ -1,0 +1,120 @@
+<section class="dashboard-page" aria-labelledby="dashboard-title">
+  <header class="dashboard-heading">
+    <div>
+      <p class="eyebrow">WORKSPACE OVERVIEW</p>
+      <h1 id="dashboard-title">Dashboard</h1>
+      <p class="page-subtitle">Overview of your workforce and task activity.</p>
+      @if (lastUpdated(); as updatedAt) {
+        <p class="last-updated">Last updated {{ updatedAt | date:'MMM d, y, h:mm a' }}</p>
+      }
+    </div>
+    <button class="refresh-button" type="button" (click)="refresh()" [disabled]="isLoading()" aria-label="Refresh dashboard data">
+      <svg viewBox="0 0 24 24" aria-hidden="true" [class.spinning]="isLoading()"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"/></svg>
+      <span>{{ isLoading() ? 'Refreshing…' : 'Refresh' }}</span>
+    </button>
+  </header>
+
+  @if (errorMessage() && summary()) {
+    <div class="inline-error" role="alert">
+      <span>{{ errorMessage() }} Showing the last successfully loaded data.</span>
+      <button type="button" class="text-button" (click)="refresh()">Retry</button>
+    </div>
+  }
+
+  @if (isLoading() && !summary()) {
+    <div class="kpi-grid" aria-label="Loading dashboard statistics" aria-busy="true">
+      @for (item of [1, 2, 3, 4, 5]; track item) {
+        <div class="skeleton-card"><span class="skeleton-icon"></span><span class="skeleton-line"></span><span class="skeleton-number"></span><span class="skeleton-line short"></span></div>
+      }
+    </div>
+    <div class="skeleton-panels"><div class="skeleton-panel"></div><div class="skeleton-panel"></div></div>
+  } @else if (!summary() && errorMessage()) {
+    <div class="error-state" role="alert">
+      <span class="state-icon error-icon" aria-hidden="true">!</span>
+      <h2>Dashboard data is unavailable</h2>
+      <p>{{ errorMessage() }}</p>
+      <button class="primary-button" type="button" (click)="refresh()" [disabled]="isLoading()">Try again</button>
+    </div>
+  } @else if (summary(); as data) {
+    <div class="kpi-grid" aria-label="Workforce summary">
+      <article class="kpi-card">
+        <div class="kpi-top"><span class="kpi-icon employees-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20v-1.5a6.2 6.2 0 0 1 12.4 0V20H2.8ZM16 5a3.5 3.5 0 0 1 0 6.5M17 14a5.8 5.8 0 0 1 4.2 5.6V20h-3"/></svg></span><span class="kpi-caption">TEAM</span></div>
+        <p class="kpi-label">Total employees</p><p class="kpi-value">{{ data.employeeTotal | number }}</p>
+        <a class="kpi-link" routerLink="/employees">View employees <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-top"><span class="kpi-icon tasks-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12M8 12h12M8 19h12"/><path d="m3 5 1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg></span><span class="kpi-caption">WORKLOAD</span></div>
+        <p class="kpi-label">Total tasks</p><p class="kpi-value">{{ data.taskTotal | number }}</p>
+        <a class="kpi-link" routerLink="/tasks">View all tasks <span aria-hidden="true">→</span></a>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-top"><span class="kpi-icon completed-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg></span><span class="kpi-caption">PROGRESS</span></div>
+        <p class="kpi-label">Completed tasks</p><p class="kpi-value">{{ data.statusCounts.completed | number }}</p>
+        <p class="kpi-detail">{{ data.taskTotal > 0 ? (completedPercentage() + '% of all tasks') : 'No tasks yet' }}</p>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-top"><span class="kpi-icon pending-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg></span><span class="kpi-caption">IN PROGRESS</span></div>
+        <p class="kpi-label">Pending tasks</p><p class="kpi-value">{{ pendingTaskCount() | number }}</p>
+        <p class="kpi-detail">{{ data.taskTotal > 0 ? (pendingPercentage() + '% of all tasks') : 'No tasks yet' }}</p>
+      </article>
+      <article class="kpi-card" [class.kpi-card-alert]="data.overdueTaskCount > 0">
+        <div class="kpi-top"><span class="kpi-icon overdue-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></span><span class="kpi-caption">NEEDS ATTENTION</span></div>
+        <p class="kpi-label">Overdue tasks</p><p class="kpi-value">{{ data.overdueTaskCount | number }}</p>
+        <p class="kpi-detail">Open tasks past their due date</p>
+      </article>
+    </div>
+
+    <div class="analytics-grid">
+      <article class="panel analytics-panel">
+        <div class="panel-heading"><div><p class="panel-eyebrow">TASK ANALYTICS</p><h2>Tasks by status</h2></div><span class="panel-total">{{ data.taskTotal | number }} total</span></div>
+        @if (data.taskTotal === 0) {
+          <div class="chart-empty"><span class="empty-chart-icon" aria-hidden="true">▤</span><p>No task data yet</p><span>Create a task to see status distribution.</span></div>
+        } @else {
+          <div class="distribution-list" aria-label="Task distribution by status">
+            <div class="distribution-row"><div class="distribution-label"><span class="legend-dot todo-dot"></span><span>To do</span><strong>{{ data.statusCounts.todo }}</strong><span class="distribution-percent">{{ percentage(data.statusCounts.todo, data.taskTotal) }}%</span></div><div class="track"><span class="bar todo-bar" [style.width.%]="percentage(data.statusCounts.todo, data.taskTotal)"></span></div></div>
+            <div class="distribution-row"><div class="distribution-label"><span class="legend-dot progress-dot"></span><span>In progress</span><strong>{{ data.statusCounts['in-progress'] }}</strong><span class="distribution-percent">{{ percentage(data.statusCounts['in-progress'], data.taskTotal) }}%</span></div><div class="track"><span class="bar progress-bar" [style.width.%]="percentage(data.statusCounts['in-progress'], data.taskTotal)"></span></div></div>
+            <div class="distribution-row"><div class="distribution-label"><span class="legend-dot completed-dot"></span><span>Completed</span><strong>{{ data.statusCounts.completed }}</strong><span class="distribution-percent">{{ percentage(data.statusCounts.completed, data.taskTotal) }}%</span></div><div class="track"><span class="bar completed-bar" [style.width.%]="percentage(data.statusCounts.completed, data.taskTotal)"></span></div></div>
+          </div>
+        }
+      </article>
+
+      <article class="panel analytics-panel">
+        <div class="panel-heading"><div><p class="panel-eyebrow">TASK ANALYTICS</p><h2>Tasks by priority</h2></div><span class="panel-total">{{ data.taskTotal | number }} total</span></div>
+        @if (data.taskTotal === 0) {
+          <div class="chart-empty"><span class="empty-chart-icon" aria-hidden="true">▤</span><p>No task data yet</p><span>Priority insights appear as tasks are added.</span></div>
+        } @else {
+          <div class="distribution-list" aria-label="Task distribution by priority">
+            <div class="distribution-row"><div class="distribution-label"><span class="legend-dot low-dot"></span><span>Low</span><strong>{{ data.priorityCounts.low }}</strong><span class="distribution-percent">{{ percentage(data.priorityCounts.low, data.taskTotal) }}%</span></div><div class="track"><span class="bar low-bar" [style.width.%]="percentage(data.priorityCounts.low, data.taskTotal)"></span></div></div>
+            <div class="distribution-row"><div class="distribution-label"><span class="legend-dot medium-dot"></span><span>Medium</span><strong>{{ data.priorityCounts.medium }}</strong><span class="distribution-percent">{{ percentage(data.priorityCounts.medium, data.taskTotal) }}%</span></div><div class="track"><span class="bar medium-bar" [style.width.%]="percentage(data.priorityCounts.medium, data.taskTotal)"></span></div></div>
+            <div class="distribution-row"><div class="distribution-label"><span class="legend-dot high-dot"></span><span>High</span><strong>{{ data.priorityCounts.high }}</strong><span class="distribution-percent">{{ percentage(data.priorityCounts.high, data.taskTotal) }}%</span></div><div class="track"><span class="bar high-bar" [style.width.%]="percentage(data.priorityCounts.high, data.taskTotal)"></span></div></div>
+          </div>
+        }
+      </article>
+    </div>
+
+    <section class="panel recent-panel" aria-labelledby="recent-title">
+      <div class="panel-heading recent-heading"><div><p class="panel-eyebrow">LATEST ACTIVITY</p><h2 id="recent-title">Recent tasks</h2><p class="panel-subtitle">Recently updated work across your team.</p></div><a class="view-all-link" routerLink="/tasks">View all tasks <span aria-hidden="true">→</span></a></div>
+      @if (data.recentTasks.length > 0) {
+        <div class="table-scroll">
+          <table class="recent-table">
+            <thead><tr><th scope="col">Task</th><th scope="col">Assigned to</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Due date</th><th scope="col"><span class="visually-hidden">Open task</span></th></tr></thead>
+            <tbody>
+              @for (task of data.recentTasks; track task._id) {
+                <tr>
+                  <td><a class="task-title-link" [routerLink]="['/tasks', task._id]">{{ task.title }}</a><span class="task-updated">Updated {{ task.updatedAt | date:'MMM d, y':'UTC' }}</span></td>
+                  <td><span class="assignee-name">{{ task.employeeId?.name ?? 'Unassigned' }}</span>@if (task.employeeId?.department) { <span class="assignee-department">{{ task.employeeId?.department }}</span> }</td>
+                  <td><span class="status-badge" [class.status-todo]="task.status === 'todo'" [class.status-progress]="task.status === 'in-progress'" [class.status-completed]="task.status === 'completed'"><span class="badge-dot"></span>{{ statusLabel(task.status) }}</span></td>
+                  <td><span class="priority-badge" [class.priority-low]="task.priority === 'low'" [class.priority-medium]="task.priority === 'medium'" [class.priority-high]="task.priority === 'high'"><span class="priority-mark" aria-hidden="true"></span>{{ priorityLabel(task.priority) }}</span></td>
+                  <td><span [class.due-overdue]="isOverdue(task)">{{ task.dueDate ? (task.dueDate | date:'MMM d, y':'UTC') : 'No due date' }}</span>@if (isOverdue(task)) { <span class="overdue-caption">Overdue</span> }</td>
+                  <td><a class="open-task" [routerLink]="['/tasks', task._id]" [attr.aria-label]="'View task: ' + task.title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="recent-empty"><span class="empty-task-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5h12M8 12h12M8 19h12"/><path d="m3 5 1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg></span><h3>No tasks to show</h3><p>When your team starts working on tasks, the latest updates will appear here.</p><a class="primary-button link-button" routerLink="/tasks/new">Create a task</a></div>
+      }
+    </section>
+  }
+</section>

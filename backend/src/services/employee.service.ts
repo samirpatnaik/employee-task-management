@@ -11,6 +11,9 @@ export const getAllEmployees = async (
   limit: number,
   search?: string,
   status?: "active" | "inactive",
+  department?: string,
+  sortBy: "name" | "email" | "department" | "designation" | "status" | "createdAt" = "createdAt",
+  sortOrder: "asc" | "desc" = "desc",
 ) => {
   const skip = (page - 1) * limit;
 
@@ -18,17 +21,21 @@ export const getAllEmployees = async (
   if (status) {
     filter.status = status;
   }
+  if (department) {
+    filter.department = department;
+  }
   if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     filter.$or = [
-      { name: { $regex: search, $options: "i" } },
-      { email: { $regex: search, $options: "i" } },
-      { department: { $regex: search, $options: "i" } },
-      { designation: { $regex: search, $options: "i" } },
+      { name: { $regex: escapedSearch, $options: "i" } },
+      { email: { $regex: escapedSearch, $options: "i" } },
+      { department: { $regex: escapedSearch, $options: "i" } },
+      { designation: { $regex: escapedSearch, $options: "i" } },
     ];
   }
 
   const employees = await Employee.find(filter)
-    .sort({ createdAt: -1 })
+    .sort({ [sortBy]: sortOrder === "asc" ? 1 : -1, _id: 1 })
     .skip(skip)
     .limit(limit);
 
@@ -48,6 +55,12 @@ export const getAllEmployees = async (
 
 export const getEmployeeById = async (id: string) => {
   return await Employee.findById(id);
+};
+
+export const getEmployeeDepartments = async () => {
+  return await Employee.distinct("department").then((departments) =>
+    departments.filter((department): department is string => typeof department === "string" && !!department.trim()).sort((a, b) => a.localeCompare(b)),
+  );
 };
 
 export const updateEmployee = async (

@@ -1,10 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { EmployeeService } from '../../services/employee.service';
 import { ActivatedRoute, Router } from '@angular/router';
-import { EmployeeUpdateRequest, EmployeeCreateRequest } from '../../models/employee.model';
-import { finalize } from 'rxjs';
+import { finalize, tap } from 'rxjs';
+import { Employee, EmployeeCreateRequest, EmployeeUpdateRequest } from '../../models/employee.model';
+import { EmployeeService } from '../../services/employee.service';
 
 @Component({
   imports: [ReactiveFormsModule],
@@ -18,118 +19,187 @@ export class EmployeeForm {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private originalEmployee: Employee | null = null;
 
-  employeeId = this.route.snapshot.paramMap.get('id');
-  isEditMode = !!this.employeeId;
-  saving = signal(false);
-  error = signal('');
-  isLoadingEmployee = signal(false);
-  loadError = signal('');
+  protected readonly employeeId = this.route.snapshot.paramMap.get('id');
+  protected readonly isEditMode = !!this.employeeId;
+  protected readonly saving = signal(false);
+  protected readonly error = signal('');
+  protected readonly apiFieldErrors = signal<Record<string, string>>({});
+  protected readonly isLoadingEmployee = signal(false);
+  protected readonly loadError = signal('');
+
+  protected readonly employeeForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+    email: ['', [Validators.required, Validators.email]],
+    phone: [''],
+    department: ['', [Validators.required, Validators.minLength(2)]],
+    designation: ['', [Validators.required, Validators.minLength(2)]],
+    status: this.fb.nonNullable.control<'active' | 'inactive'>('active'),
+  });
 
   constructor() {
-    if (this.employeeId) {
-      this.loadEmployeeDetails();
-    }
+    this.employeeForm.valueChanges
+      .pipe(
+        tap(() => {
+          this.error.set('');
+          this.apiFieldErrors.set({});
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
+
+    if (this.employeeId) this.loadEmployeeDetails();
   }
 
-  loadEmployeeDetails() {
+  protected loadEmployeeDetails(): void {
+    if (!this.employeeId) return;
     this.isLoadingEmployee.set(true);
     this.loadError.set('');
-
     this.employeeService
-      .getEmployeeById(this.employeeId!)
+      .getEmployeeById(this.employeeId)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isLoadingEmployee.set(false)),
       )
       .subscribe({
         next: (response) => {
-          if (response?.data) {
-            const employee = response.data;
-
-            this.employeeForm.patchValue({
-              name: employee.name,
-              email: employee.email,
-              phone: employee.phone,
-              department: employee.department,
-              designation: employee.designation,
-            });
+          if (!response?.data) {
+            this.loadError.set('Employee details were not returned. Please try again.');
+            return;
           }
+          const employee = response.data;
+          this.originalEmployee = employee;
+          this.employeeForm.patchValue({
+            name: employee.name,
+            email: employee.email,
+            phone: employee.phone ?? '',
+            department: employee.department,
+            designation: employee.designation,
+            status: employee.status,
+          });
         },
-        error: (error) => {
+        error: (responseError: HttpErrorResponse) => {
           this.loadError.set(
-            error?.error?.message ?? 'Unable to load employee details. Please try again.',
+            responseError.status === 404
+              ? 'Employee not found. It may have been removed.'
+              : responseError.error?.message ?? 'Unable to load employee details. Please try again.',
           );
         },
       });
   }
 
-  employeeForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
-    email: ['', [Validators.required, Validators.email]],
-    phone: [''],
-    department: ['', [Validators.required, Validators.minLength(2)]],
-    designation: ['', [Validators.required, Validators.minLength(2)]],
-  });
-
-  onCancel() {
-    if (this.isEditMode && this.employeeId) this.router.navigate(['/employees', this.employeeId]);
-    else this.router.navigate(['/employees']);
+  protected fieldError(field: keyof typeof this.employeeForm.controls): string {
+    const control = this.employeeForm.controls[field];
+    if (control.touched && control.hasError('required')) {
+      const labels: Record<string, string> = {
+        name: 'Full name is required.',
+        email: 'Email address is required.',
+        department: 'Department is required.',
+        designation: 'Designation is required.',
+        status: 'Employment status is required.',
+        phone: '',
+      };
+      return labels[field] ?? '';
+    }
+    if (control.touched && control.hasError('minlength')) {
+      const labels: Record<string, string> = {
+        name: 'Full name must be at least 2 characters.',
+        department: 'Department must be at least 2 characters.',
+        designation: 'Designation must be at least 2 characters.',
+      };
+      return labels[field] ?? '';
+    }
+    if (control.touched && control.hasError('maxlength')) return 'Full name cannot exceed 100 characters.';
+    if (control.touched && control.hasError('email')) return 'Enter a valid email address.';
+    return this.apiFieldErrors()[field] ?? '';
   }
 
-  retryEmployeeLoading() {
-    if (this.employeeId) {
-      this.loadEmployeeDetails();
+  protected clearSubmissionErrors(): void {
+    this.error.set('');
+    this.apiFieldErrors.set({});
+  }
+
+  protected onCancel(): void {
+    if (this.isEditMode && this.employeeId) {
+      void this.router.navigate(['/employees', this.employeeId]);
+    } else {
+      void this.router.navigate(['/employees']);
     }
   }
 
-  onSubmit() {
-    if (this.saving() || this.isLoadingEmployee() || this.loadError()) {
-      return;
-    }
+  protected onBackToEmployees(): void {
+    void this.router.navigate(['/employees']);
+  }
 
+  protected retryEmployeeLoading(): void {
+    this.loadEmployeeDetails();
+  }
+
+  protected onSubmit(): void {
+    if (this.saving() || this.isLoadingEmployee() || this.loadError()) return;
     if (this.employeeForm.invalid) {
       this.employeeForm.markAllAsTouched();
       return;
     }
 
     this.error.set('');
+    this.apiFieldErrors.set({});
     this.saving.set(true);
     const formData = this.employeeForm.getRawValue();
 
-    if (this.isEditMode && this.employeeId) {
-      this.employeeService
-        .updateEmployee(this.employeeId, formData)
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          finalize(() => this.saving.set(false)),
-        )
+    if (this.isEditMode && this.employeeId && this.originalEmployee) {
+      const updateData: EmployeeUpdateRequest = {};
+      if (formData.name !== this.originalEmployee.name) updateData.name = formData.name;
+      if (formData.email !== this.originalEmployee.email) updateData.email = formData.email;
+      if ((formData.phone || '') !== (this.originalEmployee.phone || '')) updateData.phone = formData.phone;
+      if (formData.department !== this.originalEmployee.department) updateData.department = formData.department;
+      if (formData.designation !== this.originalEmployee.designation) updateData.designation = formData.designation;
+      if (formData.status !== this.originalEmployee.status) updateData.status = formData.status;
 
-        .subscribe({
-          next: (response) => {
-            this.router.navigate(['/employees', this.employeeId]);
-          },
-          error: (error) => {
-            this.error.set(error?.error?.message ?? 'Unable to update employee');
-            console.error('Unable to update employee:', error);
-          },
-        });
-    } else {
       this.employeeService
-        .createEmployee(formData)
+        .updateEmployee(this.employeeId, updateData)
         .pipe(
           takeUntilDestroyed(this.destroyRef),
           finalize(() => this.saving.set(false)),
         )
         .subscribe({
-          next: () => {
-            this.router.navigate(['/employees']);
-          },
-          error: (error) => {
-            this.error.set(error?.error?.message ?? 'Unable to create employee');
-            console.error('Unable to create employee:', error);
-          },
+          next: () => void this.router.navigate(['/employees', this.employeeId], { state: { employeeUpdated: true } }),
+          error: (responseError: HttpErrorResponse) => this.showSubmissionError(responseError, 'Unable to update employee.'),
         });
+      return;
+    }
+
+    const createData: EmployeeCreateRequest = {
+      name: formData.name,
+      email: formData.email,
+      department: formData.department,
+      designation: formData.designation,
+      ...(formData.phone ? { phone: formData.phone } : {}),
+    };
+    this.employeeService
+      .createEmployee(createData)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: () => void this.router.navigate(['/employees'], { state: { employeeCreated: true } }),
+        error: (responseError: HttpErrorResponse) => this.showSubmissionError(responseError, 'Unable to create employee.'),
+      });
+  }
+
+  private showSubmissionError(responseError: HttpErrorResponse, fallback: string): void {
+    this.error.set(responseError.error?.message ?? fallback);
+    const fieldErrors = responseError.error?.errors;
+    if (Array.isArray(fieldErrors)) {
+      const parsed: Record<string, string> = {};
+      for (const item of fieldErrors) {
+        if (item && typeof item.field === 'string' && typeof item.message === 'string') {
+          parsed[item.field] = item.message;
+        }
+      }
+      this.apiFieldErrors.set(parsed);
     }
   }
 }

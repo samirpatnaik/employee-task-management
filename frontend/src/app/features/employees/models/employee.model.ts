@@ -24,6 +24,12 @@ export interface EmployeeListResponse {
   message: string;
 }
 
+export interface EmployeeDepartmentsResponse {
+  success: boolean;
+  message: string;
+  data: string[];
+}
+
 export interface EmployeeDetailsResponse {
   success: boolean;
   data: Employee;
@@ -44,4 +50,5 @@ export interface EmployeeUpdateRequest {
   phone?: string;
   department?: string;
   designation?: string;
+  status?: 'active' | 'inactive';
 }

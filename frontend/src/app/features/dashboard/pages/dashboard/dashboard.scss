@@ -1,0 +1,157 @@
+app-dashboard { display: block; min-width: 0; }
+app-dashboard .dashboard-page { display: grid; gap: 22px; width: 100%; }
+app-dashboard .dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 82px; }
+app-dashboard .eyebrow, app-dashboard .panel-eyebrow { margin: 0 0 7px; color: #3478f6; font-size: 10px; font-weight: 750; letter-spacing: 1px; }
+app-dashboard h1 { margin: 0 0 6px; }
+app-dashboard .page-subtitle { margin: 0; color: #667085; font-size: 13px; }
+app-dashboard .last-updated { margin: 5px 0 0; color: #98a2b3; font-size: 10px; }
+app-dashboard .refresh-button, app-dashboard .primary-button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; border: 1px solid #dce2eb; border-radius: 8px; color: #344054; background: #fff; font-size: 12px; font-weight: 650; cursor: pointer; transition: background 140ms ease, border-color 140ms ease; }
+app-dashboard .refresh-button:hover:not(:disabled) { border-color: #b8c8e6; background: #f8faff; }
+app-dashboard .refresh-button:disabled { cursor: wait; opacity: .72; }
+app-dashboard .refresh-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+app-dashboard .refresh-button svg.spinning { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+app-dashboard .inline-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border: 1px solid #f4c8bc; border-radius: 8px; color: #8d3427; background: #fff8f6; font-size: 12px; }
+app-dashboard .text-button { padding: 3px; border: 0; color: #a33c2c; background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+app-dashboard .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+app-dashboard .kpi-card { min-width: 0; min-height: 164px; padding: 17px 17px 14px; border: 1px solid #e5e9f0; border-radius: 10px; background: #fff; box-shadow: 0 1px 3px #17243b0a, 0 6px 18px #17243b08; }
+app-dashboard .kpi-card-alert { border-color: #f0d5ce; }
+app-dashboard .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+app-dashboard .kpi-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 9px; }
+app-dashboard .kpi-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+app-dashboard .employees-icon { color: #3478f6; background: #edf3ff; }
+app-dashboard .tasks-icon { color: #7755c7; background: #f2edff; }
+app-dashboard .completed-icon { color: #16865c; background: #eaf7f1; }
+app-dashboard .pending-icon { color: #b66d0b; background: #fff4df; }
+app-dashboard .overdue-icon { color: #bd4938; background: #fff0ec; }
+app-dashboard .kpi-caption { color: #98a2b3; font-size: 9px; font-weight: 750; letter-spacing: .65px; text-align: right; }
+app-dashboard .kpi-label { margin: 14px 0 1px; color: #667085; font-size: 11px; font-weight: 550; }
+app-dashboard .kpi-value { margin: 0; color: #172033; font-size: 27px; font-weight: 730; letter-spacing: -.7px; line-height: 1.25; }
+app-dashboard .kpi-card-alert .kpi-value { color: #9b382b; }
+app-dashboard .kpi-detail { margin: 7px 0 0; color: #98a2b3; font-size: 10px; }
+app-dashboard .kpi-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; color: #3478f6; font-size: 10px; font-weight: 650; text-decoration: none; }
+app-dashboard .kpi-link:hover, app-dashboard .view-all-link:hover { color: #1b5fd3; text-decoration: underline; text-underline-offset: 3px; }
+app-dashboard .analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+app-dashboard .panel { min-width: 0; border: 1px solid #e5e9f0; border-radius: 10px; background: #fff; box-shadow: 0 1px 3px #17243b0a, 0 6px 18px #17243b08; }
+app-dashboard .analytics-panel { min-height: 230px; padding: 19px 21px 18px; }
+app-dashboard .panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+app-dashboard .panel-eyebrow { margin-bottom: 5px; font-size: 9px; }
+app-dashboard .panel-heading h2 { margin: 0; font-size: 16px; }
+app-dashboard .panel-total { padding: 4px 8px; border-radius: 20px; color: #667085; background: #f4f6fa; font-size: 10px; white-space: nowrap; }
+app-dashboard .distribution-list { display: grid; gap: 17px; margin-top: 24px; }
+app-dashboard .distribution-row { display: grid; gap: 7px; }
+app-dashboard .distribution-label { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; color: #475467; font-size: 11px; }
+app-dashboard .distribution-label strong { min-width: 22px; color: #273449; font-size: 11px; text-align: right; }
+app-dashboard .distribution-percent { min-width: 34px; color: #98a2b3; font-size: 10px; text-align: right; }
+app-dashboard .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+app-dashboard .todo-dot, app-dashboard .todo-bar { background: #3478f6; }
+app-dashboard .progress-dot, app-dashboard .progress-bar { background: #e5a337; }
+app-dashboard .completed-dot, app-dashboard .completed-bar { background: #2da979; }
+app-dashboard .low-dot, app-dashboard .low-bar { background: #5592ef; }
+app-dashboard .medium-dot, app-dashboard .medium-bar { background: #9a79d7; }
+app-dashboard .high-dot, app-dashboard .high-bar { background: #e57466; }
+app-dashboard .track { overflow: hidden; width: 100%; height: 6px; border-radius: 10px; background: #f0f2f6; }
+app-dashboard .bar { display: block; height: 100%; min-width: 0; border-radius: inherit; transition: width 220ms ease; }
+app-dashboard .chart-empty { display: flex; min-height: 145px; flex-direction: column; align-items: center; justify-content: center; color: #98a2b3; text-align: center; }
+app-dashboard .chart-empty p { margin: 7px 0 2px; color: #475467; font-size: 12px; font-weight: 650; }
+app-dashboard .chart-empty > span:last-child { font-size: 10px; }
+app-dashboard .empty-chart-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: #8190a5; background: #f1f4f8; font-size: 15px; }
+app-dashboard .recent-panel { overflow: hidden; }
+app-dashboard .recent-heading { align-items: center; padding: 18px 21px 15px; border-bottom: 1px solid #edf0f4; }
+app-dashboard .recent-heading .panel-eyebrow { margin-bottom: 4px; }
+app-dashboard .panel-subtitle { margin: 4px 0 0; color: #8a94a5; font-size: 11px; }
+app-dashboard .view-all-link { display: inline-flex; align-items: center; gap: 6px; color: #3478f6; font-size: 11px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+app-dashboard .table-scroll { overflow-x: auto; width: 100%; }
+app-dashboard .recent-table { width: 100%; border-collapse: collapse; text-align: left; }
+app-dashboard .recent-table th { height: 37px; padding: 0 12px; color: #8a94a5; background: #fbfcfd; font-size: 9px; font-weight: 700; letter-spacing: .45px; text-transform: uppercase; white-space: nowrap; }
+app-dashboard .recent-table th:first-child, app-dashboard .recent-table td:first-child { padding-left: 21px; }
+app-dashboard .recent-table th:last-child, app-dashboard .recent-table td:last-child { padding-right: 16px; }
+app-dashboard .recent-table td { min-height: 56px; padding: 11px 12px; border-top: 1px solid #f0f2f5; color: #475467; font-size: 11px; vertical-align: middle; white-space: nowrap; }
+app-dashboard .task-title-link { display: block; max-width: 250px; overflow: hidden; color: #26364e; font-size: 11px; font-weight: 650; text-overflow: ellipsis; text-decoration: none; }
+app-dashboard .task-title-link:hover { color: #2867df; text-decoration: underline; text-underline-offset: 2px; }
+app-dashboard .task-updated, app-dashboard .assignee-department { display: block; margin-top: 3px; color: #98a2b3; font-size: 9px; }
+app-dashboard .assignee-name { color: #475467; font-weight: 550; }
+app-dashboard .status-badge, app-dashboard .priority-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 20px; font-size: 9px; font-weight: 650; }
+app-dashboard .status-todo { color: #315f9e; background: #edf4ff; }
+app-dashboard .status-progress { color: #92600f; background: #fff5df; }
+app-dashboard .status-completed { color: #18724e; background: #eaf7f1; }
+app-dashboard .badge-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+app-dashboard .priority-low { color: #315f9e; background: #edf4ff; }
+app-dashboard .priority-medium { color: #684c9e; background: #f3effb; }
+app-dashboard .priority-high { color: #a83d34; background: #fff0ed; }
+app-dashboard .priority-mark { width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; }
+app-dashboard .priority-high .priority-mark { border-width: 2.5px; }
+app-dashboard .due-overdue { color: #b33e32; font-weight: 650; }
+app-dashboard .overdue-caption { display: block; margin-top: 2px; color: #b33e32; font-size: 9px; }
+app-dashboard .open-task { display: grid; width: 27px; height: 27px; place-items: center; border: 1px solid #e5e9f0; border-radius: 7px; color: #667085; }
+app-dashboard .open-task:hover { border-color: #cbd8ee; color: #3478f6; background: #f6f9ff; }
+app-dashboard .open-task svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+app-dashboard .recent-empty { display: flex; min-height: 220px; flex-direction: column; align-items: center; justify-content: center; padding: 25px; text-align: center; }
+app-dashboard .empty-task-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; color: #7891b7; background: #f0f4fa; }
+app-dashboard .empty-task-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+app-dashboard .recent-empty h3 { margin: 10px 0 3px; font-size: 13px; }
+app-dashboard .recent-empty p { max-width: 360px; margin: 0 0 12px; color: #8a94a5; font-size: 11px; }
+app-dashboard .primary-button { border-color: #3478f6; color: #fff; background: #3478f6; }
+app-dashboard .primary-button:hover { border-color: #2867df; background: #2867df; }
+app-dashboard .primary-button:disabled { cursor: wait; opacity: .7; }
+app-dashboard .link-button { text-decoration: none; }
+app-dashboard .error-state { display: flex; min-height: 320px; flex-direction: column; align-items: center; justify-content: center; padding: 24px; border: 1px solid #e5e9f0; border-radius: 10px; background: #fff; text-align: center; }
+app-dashboard .state-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 50%; font-size: 20px; font-weight: 700; }
+app-dashboard .error-icon { color: #b33e32; background: #fff0ed; }
+app-dashboard .error-state h2 { margin: 13px 0 5px; font-size: 16px; }
+app-dashboard .error-state p { max-width: 400px; margin: 0 0 15px; color: #667085; font-size: 12px; }
+app-dashboard .skeleton-card { display: grid; min-height: 164px; align-content: start; gap: 12px; padding: 17px; border: 1px solid #e5e9f0; border-radius: 10px; background: #fff; }
+app-dashboard .skeleton-icon, app-dashboard .skeleton-line, app-dashboard .skeleton-number, app-dashboard .skeleton-panel { display: block; border-radius: 7px; background: linear-gradient(90deg, #f0f2f5 25%, #f8f9fb 50%, #f0f2f5 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+app-dashboard .skeleton-icon { width: 35px; height: 35px; }
+app-dashboard .skeleton-line { width: 78%; height: 9px; margin-top: 3px; }
+app-dashboard .skeleton-line.short { width: 48%; margin: 0; }
+app-dashboard .skeleton-number { width: 42%; height: 25px; margin-top: -6px; }
+app-dashboard .skeleton-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+app-dashboard .skeleton-panel { height: 230px; border: 1px solid #e5e9f0; border-radius: 10px; background-color: #fff; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+app-dashboard .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+app-dashboard :focus-visible { outline: 3px solid #79a7ff; outline-offset: 3px; }
+
+@media (max-width: 1279px) {
+  app-dashboard .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  app-dashboard .dashboard-page { gap: 16px; }
+  app-dashboard .dashboard-heading { min-height: 0; align-items: flex-start; gap: 10px; }
+  app-dashboard .refresh-button { min-height: 36px; padding-inline: 10px; }
+  app-dashboard .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  app-dashboard .kpi-card { min-height: 151px; padding: 13px; }
+  app-dashboard .kpi-caption { font-size: 8px; }
+  app-dashboard .kpi-value { font-size: 24px; }
+  app-dashboard .analytics-grid, app-dashboard .skeleton-panels { grid-template-columns: 1fr; gap: 12px; }
+  app-dashboard .analytics-panel { min-height: 215px; padding: 16px; }
+  app-dashboard .recent-heading { align-items: flex-start; padding: 16px; }
+  app-dashboard .view-all-link { padding-top: 7px; font-size: 10px; }
+  app-dashboard .table-scroll { overflow: visible; }
+  app-dashboard .recent-table, app-dashboard .recent-table tbody { display: block; width: 100%; }
+  app-dashboard .recent-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  app-dashboard .recent-table tr { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; padding: 13px 15px; border-top: 1px solid #f0f2f5; }
+  app-dashboard .recent-table td { min-height: 0; padding: 0; border: 0; white-space: normal; }
+  app-dashboard .recent-table td:first-child { grid-column: 1 / 2; padding: 0; }
+  app-dashboard .recent-table td:nth-child(2) { grid-column: 1 / 2; }
+  app-dashboard .recent-table td:nth-child(3), app-dashboard .recent-table td:nth-child(4), app-dashboard .recent-table td:nth-child(5) { grid-column: 1 / 2; }
+  app-dashboard .recent-table td:nth-child(2)::before { content: 'Assigned to · '; }
+  app-dashboard .recent-table td:nth-child(3)::before { content: 'Status · '; }
+  app-dashboard .recent-table td:nth-child(4)::before { content: 'Priority · '; }
+  app-dashboard .recent-table td:nth-child(5)::before { content: 'Due · '; }
+  app-dashboard .recent-table td:nth-child(2)::before, app-dashboard .recent-table td:nth-child(3)::before, app-dashboard .recent-table td:nth-child(4)::before, app-dashboard .recent-table td:nth-child(5)::before { color: #98a2b3; font-size: 9px; }
+  app-dashboard .recent-table td:last-child { position: absolute; right: 15px; padding: 0; }
+  app-dashboard .recent-table tr { position: relative; }
+  app-dashboard .task-title-link { max-width: calc(100% - 36px); }
+  app-dashboard .status-badge, app-dashboard .priority-badge { font-size: 9px; }
+  app-dashboard .due-overdue, app-dashboard .recent-table td:nth-child(5) { font-size: 10px; }
+}
+@media (max-width: 380px) {
+  app-dashboard .kpi-grid { grid-template-columns: 1fr; }
+  app-dashboard .kpi-card { min-height: 138px; }
+  app-dashboard .page-subtitle { max-width: 240px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  app-dashboard .refresh-button svg.spinning, app-dashboard .skeleton-icon, app-dashboard .skeleton-line, app-dashboard .skeleton-number, app-dashboard .skeleton-panel { animation: none; }
+  app-dashboard .bar { transition: none; }
+}

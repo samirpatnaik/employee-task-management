@@ -5,6 +5,7 @@ import connectDatabase from "./config/database";
 import employeeRoutes from "./routes/employee.routes";
 import errorHandler from "./middleware/error.middleware";
 import taskRoutes from "./routes/task.routes";
+import dashboardRoutes from "./routes/dashboard.routes";
 
 dotenv.config();
 
@@ -15,6 +16,7 @@ app.use(express.json());
 
 app.use("/api/employees", employeeRoutes);
 app.use("/api/tasks", taskRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 app.get("/api/health", (req, res) => {
   res.json({

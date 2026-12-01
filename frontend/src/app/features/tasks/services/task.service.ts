@@ -28,6 +28,7 @@ export class TaskService {
     priority?: TaskModel.taskPriority,
     sortBy: TaskSortField = 'createdAt',
     sortOrder: TaskSortOrder = 'desc',
+    employeeId?: string,
   ) {
     let params = new HttpParams()
       .set('page', page)
@@ -38,6 +39,7 @@ export class TaskService {
     if (search) params = params.set('search', search);
     if (status) params = params.set('status', status);
     if (priority) params = params.set('priority', priority);
+    if (employeeId) params = params.set('employeeId', employeeId);
 
     return this.http.get<TaskModel.TaskListResponse>(this.apiUrl, { params });
   }

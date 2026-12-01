@@ -1,0 +1,32 @@
+<dialog
+  #dialog
+  class="confirmation-dialog"
+  aria-modal="true"
+  [attr.aria-labelledby]="'confirmation-title'"
+  [attr.aria-describedby]="itemDescription() ? 'confirmation-message confirmation-item' : 'confirmation-message'"
+  (cancel)="onDialogCancel($event)"
+  (click)="onDialogClick($event)"
+>
+  <div class="dialog-content">
+    <span class="warning-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg>
+    </span>
+    <div class="dialog-copy">
+      <h2 id="confirmation-title">{{ title() }}</h2>
+      <p id="confirmation-message">{{ message() }}</p>
+      @if (itemDescription()) {
+        <p id="confirmation-item" class="item-description">{{ itemDescription() }}</p>
+      }
+      @if (errorMessage()) {
+        <p class="dialog-error" role="alert">{{ errorMessage() }}</p>
+      }
+    </div>
+  </div>
+  <footer class="dialog-actions">
+    <button #cancelButton class="cancel-button" type="button" [disabled]="loading()" (click)="cancelAction()">{{ cancelLabel() }}</button>
+    <button class="confirm-button" type="button" [disabled]="loading()" [attr.aria-busy]="loading()" (click)="confirmAction()">
+      @if (loading()) { <span class="button-spinner" aria-hidden="true"></span> }
+      {{ loading() ? loadingLabel() : confirmLabel() }}
+    </button>
+  </footer>
+</dialog>

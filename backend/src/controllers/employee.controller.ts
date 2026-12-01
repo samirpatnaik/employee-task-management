@@ -16,13 +16,16 @@ export const createEmployee = asyncHandler(
 
 export const getAllEmployees = asyncHandler(
   async (req: Request, res: Response) => {
-    const { page, limit, search, status } = res.locals.query;
+    const { page, limit, search, status, department, sortBy, sortOrder } = res.locals.query;
 
     const employees = await employeeService.getAllEmployees(
       page,
       limit,
       search,
       status,
+      department,
+      sortBy,
+      sortOrder,
     );
     res.status(200).json({
       success: true,
@@ -55,6 +58,17 @@ export const getEmployeeById = asyncHandler(
       success: true,
       message: "Employee retrieved successfully",
       data: employee,
+    });
+  },
+);
+
+export const getEmployeeDepartments = asyncHandler(
+  async (_req: Request, res: Response) => {
+    const departments = await employeeService.getEmployeeDepartments();
+    res.status(200).json({
+      success: true,
+      message: "Employee departments retrieved successfully",
+      data: departments,
     });
   },
 );

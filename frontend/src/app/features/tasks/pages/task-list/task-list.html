@@ -1,114 +1,203 @@
-<section class="task-list">
-  <h1>Tasks</h1>
-  <div class="search-box">
-    <label for="task-search">Search Tasks</label>
-    <input
-      id="task-search"
-      type="search"
-      placeholder="Search by title or description..."
-      [value]="searchTerm()"
-      (input)="onSearchChange($any($event.target).value)"
-    />
-  </div>
-  <div class="filter-box">
-    <label for="task-status">Filter by Status</label>
-    <select
-      id="task-status"
-      [value]="selectedStatus()"
-      (change)="onStatusChange($any($event.target).value)"
-    >
-      <option value="">All Statuses</option>
-      <option value="todo">To Do</option>
-      <option value="in-progress">In Progress</option>
-      <option value="completed">Completed</option>
-    </select>
-  </div>
-  <div class="filter-box">
-    <label for="task-priority">Filter by Priority</label>
-    <select
-      id="task-priority"
-      [value]="selectedPriority()"
-      (change)="onPriorityChange($any($event.target).value)"
-    >
-      <option value="">All Priorities</option>
-      <option value="low">Low</option>
-      <option value="medium">Medium</option>
-      <option value="high">High</option>
-    </select>
-  </div>
-  <div class="sort-box">
-    <label for="task-sort">Sort By</label>
-    <select id="task-sort" [value]="sortBy()" (change)="onSortChange($any($event.target).value)">
-      <option value="createdAt">Created Date</option>
-      <option value="updatedAt">Updated Date</option>
-      <option value="title">Title</option>
-      <option value="status">Status</option>
-      <option value="priority">Priority</option>
-      <option value="dueDate">Due Date</option>
-    </select>
+<section class="task-page" aria-labelledby="task-page-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">WORKSPACE OVERVIEW</p>
+      <h1 id="task-page-title">Tasks</h1>
+      <p class="page-subtitle">Plan, assign and track work across your team.</p>
+    </div>
+    <div class="heading-actions">
+      <span class="total-pill"><strong>{{ summary()?.taskTotal ?? pagination().total }}</strong> total tasks</span>
+      <button class="primary-button" type="button" (click)="onAddTask()"><span aria-hidden="true">+</span>Add Task</button>
+    </div>
+  </header>
 
-    <button type="button" (click)="toggleSortOrder()">
-      {{ sortOrder() === 'asc' ? 'Ascending ↑' : 'Descending ↓' }}
-    </button>
-  </div>
+  @if (summaryError()) {
+    <div class="feedback error-feedback" role="alert">
+      <span>{{ summaryError() }}</span>
+      <button class="text-button" type="button" (click)="retrySummary()" [disabled]="summaryLoading()">Retry summary</button>
+    </div>
+  }
+  @if (error()) {
+    <div class="feedback error-feedback" role="alert">
+      <span>{{ error() }}</span>
+      <button class="text-button" type="button" (click)="retryLoadingTasks()" [disabled]="isLoading()">Retry</button>
+    </div>
+  }
   @if (deleteError()) {
-    <p role="alert">{{ deleteError() }}</p>
+    <div class="feedback error-feedback" role="alert">{{ deleteError() }}</div>
   }
   @if (deleteSuccess()) {
-    <p role="status" aria-live="polite">{{ deleteSuccess() }}</p>
+    <div class="feedback success-feedback" role="status" aria-live="polite">{{ deleteSuccess() }}</div>
   }
-  @if (isLoading()) {
-    <p role="status" aria-live="polite">Loading tasks...</p>
-  } @else if (error()) {
-    <div class="error-state" role="alert">
-      <p>Unable to load tasks.</p>
-      <p>{{ error() }}</p>
-      <button type="button" (click)="fetchTasks()">Retry</button>
+
+  <div class="summary-grid" aria-label="Task summary" [attr.aria-busy]="summaryLoading()">
+    <article class="summary-card total-card">
+      <div class="summary-icon total-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5h12M8 12h12M8 19h12M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg></div>
+      <div><p>Total Tasks</p><strong>{{ summary()?.taskTotal ?? '—' }}</strong></div>
+      <span class="summary-accent" aria-hidden="true"></span>
+    </article>
+    <article class="summary-card todo-card">
+      <div class="summary-icon todo-icon" aria-hidden="true"><span></span></div>
+      <div><p>To Do</p><strong>{{ summary()?.statusCounts?.todo ?? '—' }}</strong></div>
+    </article>
+    <article class="summary-card progress-card">
+      <div class="summary-icon progress-icon" aria-hidden="true"><span></span></div>
+      <div><p>In Progress</p><strong>{{ summary()?.statusCounts?.['in-progress'] ?? '—' }}</strong></div>
+    </article>
+    <article class="summary-card completed-card">
+      <div class="summary-icon completed-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></div>
+      <div><p>Completed</p><strong>{{ summary()?.statusCounts?.completed ?? '—' }}</strong></div>
+    </article>
+    <article class="summary-card overdue-card">
+      <div class="summary-icon overdue-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg></div>
+      <div><p>Overdue</p><strong>{{ summary()?.overdueTaskCount ?? '—' }}</strong></div>
+    </article>
+  </div>
+
+  <section class="directory-card" aria-labelledby="task-directory-title">
+    <div class="directory-heading">
+      <div>
+        <p class="panel-eyebrow">WORK MANAGEMENT</p>
+        <h2 id="task-directory-title">Task directory</h2>
+        <p class="panel-subtitle">Browse and manage tasks assigned across your team.</p>
+      </div>
+      <div class="directory-meta">
+        @if (isLoading() && tasks().length > 0) { <span class="updating-label" role="status"><span class="mini-spinner" aria-hidden="true"></span>Updating</span> }
+        <span class="count-pill">{{ pagination().total }} tasks</span>
+      </div>
     </div>
-  } @else if (tasks().length === 0) {
-    @if (searchTerm() || selectedStatus() || selectedPriority()) {
-      <p>No tasks match your search or selected filters.</p>
-    } @else {
-      <p>No tasks available. Create your first task to get started.</p>
-    }
-  } @else {
-    <ul>
-      @for (task of tasks(); track task._id) {
-        <li>
-          <h2>{{ task.title }}</h2>
-          <p>{{ task.description }}</p>
-          <p>Status: {{ task.status }}</p>
-          <p>Priority: {{ task.priority }}</p>
-          <button
-            type="button"
-            (click)="deleteTask(task._id)"
-            [disabled]="deletingTaskId() !== null"
-          >
-            {{ deletingTaskId() === task._id ? 'Deleting...' : 'Delete' }}
-          </button>
-        </li>
+
+    <div class="filter-bar">
+      <div class="search-field">
+        <label class="visually-hidden" for="task-search">Search tasks</label>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+        <input id="task-search" type="search" [value]="searchTerm()" (input)="onSearchChange($any($event.target).value)" placeholder="Search task title or description…" [attr.aria-busy]="isLoading()" />
+      </div>
+      <label class="visually-hidden" for="task-status">Filter by status</label>
+      <select id="task-status" [value]="selectedStatus()" (change)="onStatusChange($any($event.target).value)" [disabled]="isLoading()">
+        <option value="">All statuses</option>
+        <option value="todo">To Do</option>
+        <option value="in-progress">In Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+      <label class="visually-hidden" for="task-priority">Filter by priority</label>
+      <select id="task-priority" [value]="selectedPriority()" (change)="onPriorityChange($any($event.target).value)" [disabled]="isLoading()">
+        <option value="">All priorities</option>
+        <option value="low">Low priority</option>
+        <option value="medium">Medium priority</option>
+        <option value="high">High priority</option>
+      </select>
+      <label class="visually-hidden" for="task-employee">Filter by assigned employee</label>
+      <select id="task-employee" [value]="selectedEmployeeId()" (change)="onEmployeeChange($any($event.target).value)" [disabled]="isLoading()">
+        <option value="">All employees</option>
+        @if (employees$ | async; as employees) {
+          @for (employee of employees; track employee._id) {
+            <option [value]="employee._id">{{ employee.name }}</option>
+          }
+        }
+      </select>
+      <button class="clear-button" type="button" (click)="clearFilters()" [disabled]="isLoading() || (!searchTerm() && !selectedStatus() && !selectedPriority() && !selectedEmployeeId())">Clear filters</button>
+    </div>
+    @if (employeeFilterError()) { <p class="filter-note" role="status">{{ employeeFilterError() }} You can still search and filter by status or priority.</p> }
+
+    <div class="sort-bar">
+      <div class="sort-controls">
+        <label for="task-sort">Sort by</label>
+        <select id="task-sort" [value]="sortBy()" (change)="onSortChange($any($event.target).value)" [disabled]="isLoading()">
+          <option value="createdAt">Created date</option>
+          <option value="updatedAt">Updated date</option>
+          <option value="title">Title</option>
+          <option value="status">Status</option>
+          <option value="priority">Priority</option>
+          <option value="dueDate">Due date</option>
+        </select>
+        <button class="sort-order-button" type="button" (click)="toggleSortOrder()" [disabled]="isLoading()" [attr.aria-label]="'Sort ' + (sortOrder() === 'asc' ? 'ascending' : 'descending')">
+          {{ sortOrder() === 'asc' ? 'Ascending ↑' : 'Descending ↓' }}
+        </button>
+      </div>
+      <span class="record-range" aria-live="polite">{{ formatRecordRange() }}</span>
+    </div>
+
+    @if (isLoading() && tasks().length === 0) {
+      <div class="loading-state" role="status" aria-live="polite" aria-busy="true"><span class="loading-spinner" aria-hidden="true"></span>Loading tasks…</div>
+    } @else if (!isLoading() && !error() && tasks().length > 0) {
+      <div class="table-scroll">
+        <table class="task-table">
+          <caption class="visually-hidden">Task records</caption>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" (click)="sortColumn('title')" [disabled]="isLoading()">Task <span aria-hidden="true">{{ sortIndicator('title') }}</span></button></th>
+              <th scope="col">Assigned to</th>
+              <th scope="col"><button type="button" (click)="sortColumn('status')" [disabled]="isLoading()">Status <span aria-hidden="true">{{ sortIndicator('status') }}</span></button></th>
+              <th scope="col"><button type="button" (click)="sortColumn('priority')" [disabled]="isLoading()">Priority <span aria-hidden="true">{{ sortIndicator('priority') }}</span></button></th>
+              <th scope="col"><button type="button" (click)="sortColumn('dueDate')" [disabled]="isLoading()">Due date <span aria-hidden="true">{{ sortIndicator('dueDate') }}</span></button></th>
+              <th scope="col" class="actions-heading">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (task of tasks(); track task._id) {
+              <tr>
+                <td data-label="Task">
+                  <a class="task-title" [routerLink]="['/tasks', task._id]">{{ task.title }}</a>
+                  @if (task.description) { <span class="task-description">{{ task.description }}</span> }
+                </td>
+                <td data-label="Assigned to">
+                  <span class="assignee-name">{{ task.employeeId?.name ?? 'Unassigned' }}</span>
+                  @if (task.employeeId?.department) { <span class="assignee-department">{{ task.employeeId?.department }}</span> }
+                </td>
+                <td data-label="Status"><span class="status-badge" [class.status-todo]="task.status === 'todo'" [class.status-progress]="task.status === 'in-progress'" [class.status-completed]="task.status === 'completed'"><span class="badge-dot" aria-hidden="true"></span>{{ formatStatus(task.status) }}</span></td>
+                <td data-label="Priority"><span class="priority-badge" [class.priority-low]="task.priority === 'low'" [class.priority-medium]="task.priority === 'medium'" [class.priority-high]="task.priority === 'high'"><span class="priority-mark" aria-hidden="true"></span>{{ formatPriority(task.priority) }}</span></td>
+                <td data-label="Due date"><span [class.due-overdue]="isOverdue(task)">{{ task.dueDate ? (task.dueDate | date:'MMM d, y':'UTC') : 'No due date' }}</span>@if (isOverdue(task)) { <span class="overdue-caption">Overdue</span> }</td>
+                <td data-label="Actions" class="actions-cell">
+                  <button class="action-button" type="button" (click)="onViewTask(task._id)" [attr.aria-label]="'View task ' + task.title">View</button>
+                  <button class="action-button" type="button" (click)="onEditTask(task._id)" [attr.aria-label]="'Edit task ' + task.title">Edit</button>
+                  <button class="action-button delete-action" type="button" [disabled]="deletingTaskId() !== null" (click)="requestDeleteTask(task)" [attr.aria-label]="'Delete task ' + task.title">Delete</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (pagination().totalPages > 1) {
+        <nav class="pagination" aria-label="Task list pagination">
+          <span class="page-indicator" aria-live="polite">Page <strong>{{ pagination().page }}</strong> of {{ pagination().totalPages }}</span>
+          <div class="page-controls">
+            <button type="button" class="page-button" [disabled]="isLoading() || pagination().page === 1" (click)="previousPage()">Previous</button>
+            <button type="button" class="page-button" [disabled]="isLoading() || pagination().page >= pagination().totalPages" (click)="nextPage()">Next <span aria-hidden="true">→</span></button>
+          </div>
+        </nav>
       }
-    </ul>
-  }
+    } @else if (!isLoading() && !error()) {
+      @if (searchTerm() || selectedStatus() || selectedPriority() || selectedEmployeeId()) {
+        <div class="empty-state">
+          <span class="empty-icon" aria-hidden="true">⌕</span>
+          <h3>No tasks match these filters</h3>
+          <p>Try a different search or clear filters to see all tasks.</p>
+          <button class="secondary-button" type="button" (click)="clearFilters()">Clear filters</button>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <span class="empty-icon" aria-hidden="true">✓</span>
+          <h3>No tasks yet</h3>
+          <p>Create a task to start organizing work for your team.</p>
+          <button class="primary-button" type="button" (click)="onAddTask()">Add Task</button>
+        </div>
+      }
+    }
+  </section>
 
-  @if (!isLoading() && !error() && pagination().totalPages > 0) {
-    <div class="pagination">
-      <button type="button" (click)="previousPage()" [disabled]="pagination().page === 1">
-        Previous
-      </button>
-
-      <span>
-        Page {{ pagination().page }} of {{ pagination().totalPages }} (Total Tasks:
-        {{ pagination().total }})
-      </span>
-
-      <button
-        type="button"
-        (click)="nextPage()"
-        [disabled]="pagination().page >= pagination().totalPages"
-      >
-        Next
-      </button>
-    </div>
+  @if (taskToDelete(); as task) {
+    <app-confirmation-dialog
+      title="Delete task?"
+      message="This will permanently remove this task."
+      [itemDescription]="task.title"
+      confirmLabel="Delete Task"
+      cancelLabel="Cancel"
+      loadingLabel="Deleting…"
+      [loading]="deletingTaskId() === task._id"
+      [errorMessage]="deleteError()"
+      (confirm)="confirmDelete()"
+      (cancel)="cancelDelete()"
+    />
   }
 </section>

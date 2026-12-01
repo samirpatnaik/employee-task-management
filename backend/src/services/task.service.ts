@@ -39,6 +39,7 @@ export const getAllTasks = async (
   priority?: ITask["priority"],
   sortBy: TaskSortField = "createdAt",
   sortOrder: SortOrder = "desc",
+  employeeId?: string,
 ) => {
   const skip = (page - 1) * limit;
   const filter: QueryFilter<ITask> = {};
@@ -48,6 +49,9 @@ export const getAllTasks = async (
   }
   if (priority) {
     filter.priority = priority;
+  }
+  if (employeeId) {
+    filter.employeeId = new mongoose.Types.ObjectId(employeeId);
   }
   if (search) {
     const searchRegex = new RegExp(escapeRegex(search), "i");

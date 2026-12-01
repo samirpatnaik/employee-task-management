@@ -1,88 +1,142 @@
-<h1>Employees</h1>
-<div>
-  <button type="button" (click)="onAddEmployee()">Add Employee</button>
-</div>
-<div>
-  <label>Search Employee</label>
-  <input
-    id="search"
-    type="search"
-    [value]="search()"
-    (input)="search.set($any($event.target).value)"
-    placeholder="Search by name, email, department..."
-  />
-</div>
-<div>
-  <label>Status</label>
-  <select id="status" [value]="status()" (change)="status.set($any($event.target).value)">
-    <option value="">All</option>
-    <option value="active">Active</option>
-    <option value="inactive">Inactive</option>
-  </select>
-  <button type="button" (click)="clearFilters()">Clear Filters</button>
-</div>
-
-@if (error()) {
-  <p role="alert">{{ error() }}</p>
-  <button type="button" (click)="refreshEmployee$.next()">Retry</button>
-}
-
-@if (loading()) {
-  <p role="status" aria-live="polite">Loading employees...</p>
-}
-
-@if (deleteError()) {
-  <p role="alert">{{ deleteError() }}</p>
-}
-
-@if (deleteSuccess()) {
-  <p role="status" aria-live="polite">{{ deleteSuccess() }}</p>
-}
-
-@if (employees$ | async; as response) {
-  <p>Total employees: {{ totalEmployees() }}</p>
-
-  @if (response.data.employees.length > 0) {
-    <p>
-      Showing
-      {{ (page() - 1) * limit() + 1 }}
-      -
-      {{ Math.min(page() * limit(), response.data.pagination.total) }}
-      of
-      {{ response.data.pagination.total }}
-      employees
-    </p>
-
-    <app-employee-table
-      [employees]="response.data.employees"
-      (viewEmployee)="onViewEmployee($event)"
-      (editEmployee)="onEditEmployee($event)"
-      (deleteEmployee)="onDeleteEmployee($event)"
-      [deletingEmployeeId]="deletingEmployeeId()"
-    />
-  } @else {
-    @if (search() || status()) {
-      <p>No employees found for the given search criteria.</p>
-    } @else {
-      <p>No employees found.</p>
-    }
-  }
-
-  @if (response.data.pagination.totalPages > 1) {
+<section class="employee-page" aria-labelledby="employee-title">
+  <header class="page-heading">
     <div>
-      <button type="button" [disabled]="page() === 1" (click)="page.set(page() - 1)">
-        Previous
-      </button>
+      <p class="eyebrow">WORKSPACE DIRECTORY</p>
+      <h1 id="employee-title">Employees</h1>
+      <p class="page-subtitle">Manage your people, roles and department details.</p>
+    </div>
+    <button class="primary-button" type="button" (click)="onAddEmployee()">
+      <span aria-hidden="true">+</span>
+      Add Employee
+    </button>
+  </header>
 
-      <span>Page {{ page() }} of {{ response.data.pagination.totalPages }}</span>
-
-      <button
-        type="button"
-        [disabled]="page() === response.data.pagination.totalPages"
-        (click)="page.set(page() + 1)"
-      >
-        Next
-      </button>
+  @if (deleteError()) {
+    <div class="feedback error-feedback" role="alert">{{ deleteError() }}</div>
+  }
+  @if (deleteSuccess()) {
+    <div class="feedback success-feedback" role="status" aria-live="polite">{{ deleteSuccess() }}</div>
+  }
+  @if (error()) {
+    <div class="feedback error-feedback" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="retry-button" (click)="retry()" [disabled]="loading()">Try again</button>
     </div>
   }
-}
+
+  @let response = employees$ | async;
+    <section class="summary-card" aria-label="Employee summary">
+      <div>
+        <p class="summary-label">TOTAL EMPLOYEES</p>
+        <p class="summary-total">{{ totalEmployees() | number }}</p>
+      </div>
+      @if (response && response.data.pagination.total > 0) {
+        <p class="record-range">Showing <strong>{{ firstVisible(response.data.pagination.total) }}–{{ lastVisible(response.data.pagination.total) }}</strong> of {{ response.data.pagination.total }} employees</p>
+      }
+    </section>
+
+    <section class="directory-card" aria-label="Employee directory">
+      <div class="directory-heading">
+        <div>
+          <p class="panel-eyebrow">PEOPLE</p>
+          <h2 #directoryTitle tabindex="-1">Employee directory</h2>
+        </div>
+        <div class="directory-meta">
+          @if (loading() && response) {
+            <span class="updating-label" role="status"><span class="mini-spinner" aria-hidden="true"></span>Updating</span>
+          }
+          <span class="count-pill">{{ totalEmployees() | number }} total</span>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="search-field">
+          <label class="visually-hidden" for="employee-search">Search employees</label>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+          <input id="employee-search" type="search" [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search name, email, department…" [attr.aria-busy]="loading()" />
+        </div>
+        <label class="visually-hidden" for="employee-department">Filter by department</label>
+        <select id="employee-department" [value]="department()" (change)="onDepartmentChange($any($event.target).value)" [disabled]="loading()">
+          <option value="">All departments</option>
+          @if (departments$ | async; as departments) {
+            @for (item of departments; track item) {
+              <option [value]="item">{{ item }}</option>
+            }
+          }
+        </select>
+        <label class="visually-hidden" for="employee-status">Filter by status</label>
+        <select id="employee-status" [value]="status()" (change)="onStatusChange($any($event.target).value)" [disabled]="loading()">
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+        <button class="clear-button" type="button" (click)="clearFilters()" [disabled]="loading() || (!search() && !status() && !department())">Clear filters</button>
+      </div>
+
+      @if (loading() && !response) {
+        <div class="loading-state" role="status" aria-live="polite" aria-busy="true">
+          <span class="loading-spinner" aria-hidden="true"></span>
+          <span>Loading employees…</span>
+        </div>
+      } @else if (response; as data) {
+        @if (data.data.employees.length > 0) {
+          <div class="table-scroll">
+            <app-employee-table
+              [employees]="data.data.employees"
+              [deletingEmployeeId]="deletingEmployeeId()"
+              [sortBy]="sortBy()"
+              [sortOrder]="sortOrder()"
+              (sortChange)="onSort($event)"
+              (viewEmployee)="onViewEmployee($event)"
+              (editEmployee)="onEditEmployee($event)"
+              (deleteEmployee)="onDeleteEmployee($event)"
+            />
+          </div>
+          @if (data.data.pagination.totalPages > 1) {
+            <nav class="pagination" aria-label="Employee list pagination">
+              <span class="page-indicator" aria-live="polite">Page <strong>{{ page() }}</strong> of {{ data.data.pagination.totalPages }}</span>
+              <div class="page-controls">
+                <button class="page-button" type="button" [disabled]="loading() || page() === 1" (click)="page.set(page() - 1)">Previous</button>
+                <button class="page-button next-button" type="button" [disabled]="loading() || page() === data.data.pagination.totalPages" (click)="page.set(page() + 1)">Next <span aria-hidden="true">→</span></button>
+              </div>
+            </nav>
+          }
+        } @else if (search() || status() || department()) {
+          <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">⌕</span>
+            <h3>No employees match these filters</h3>
+            <p>Try another search or clear the filters to see everyone.</p>
+            <button class="secondary-button" type="button" (click)="clearFilters()">Clear filters</button>
+          </div>
+        } @else {
+          <div class="empty-state">
+            <span class="empty-icon" aria-hidden="true">♙</span>
+            <h3>No employees yet</h3>
+            <p>Add an employee to begin building your team directory.</p>
+            <button class="primary-button" type="button" (click)="onAddEmployee()">Add Employee</button>
+          </div>
+        }
+      } @else if (!loading() && error()) {
+        <div class="empty-state error-empty">
+          <span class="empty-icon" aria-hidden="true">!</span>
+          <h3>Employee list unavailable</h3>
+          <p>We couldn’t retrieve the directory. Please try again.</p>
+          <button class="primary-button" type="button" (click)="retry()">Retry</button>
+        </div>
+      }
+    </section>
+  @if (employeeToDelete(); as employee) {
+    <app-confirmation-dialog
+      title="Delete employee?"
+      message="This will permanently remove the employee from the directory."
+      [itemDescription]="employee.name"
+      confirmLabel="Delete Employee"
+      cancelLabel="Cancel"
+      loadingLabel="Deleting…"
+      [loading]="deletingEmployeeId() === employee._id"
+      [errorMessage]="deleteError()"
+      (confirm)="confirmDelete()"
+      (cancel)="cancelDelete()"
+    />
+  }
+</section>

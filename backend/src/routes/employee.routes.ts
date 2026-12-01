@@ -19,6 +19,7 @@ router.get(
   validateRequest(employeeQuerySchema, "query"),
   employeeController.getAllEmployees,
 );
+router.get("/departments", employeeController.getEmployeeDepartments);
 router.get("/:id", employeeController.getEmployeeById);
 router.patch(
   "/:id",

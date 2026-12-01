@@ -1,198 +1,308 @@
+import { AsyncPipe, DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TaskService } from '../../services/task.service';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
 import {
-  Task,
-  taskPriority,
-  taskStatus,
-  TaskSortField,
-  TaskSortOrder,
-} from '../../models/task.model';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+  EMPTY,
+  Subject,
+  catchError,
+  finalize,
+  map,
+  merge,
+  of,
+  shareReplay,
+  startWith,
+  switchMap,
+  tap,
+  timer,
+} from 'rxjs';
+import { DashboardService } from '../../../dashboard/services/dashboard.service';
+import { DashboardSummary } from '../../../dashboard/models/dashboard.model';
+import { ConfirmationDialog } from '../../../../shared/components/confirmation-dialog/confirmation-dialog';
+import { EmployeeService } from '../../../employees/services/employee.service';
+import { Employee } from '../../../employees/models/employee.model';
+import { Task, taskPriority, taskStatus, TaskSortField, TaskSortOrder } from '../../models/task.model';
+import { TaskService } from '../../services/task.service';
 
 @Component({
-  imports: [],
+  imports: [AsyncPipe, DatePipe, RouterLink, ConfirmationDialog],
   selector: 'app-task-list',
-  styleUrl: './task-list.scss',
   templateUrl: './task-list.html',
 })
 export class TaskList implements OnInit {
-  private taskService = inject(TaskService);
+  private readonly taskService = inject(TaskService);
+  private readonly employeeService = inject(EmployeeService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly searchChanges = new Subject<string>();
-  readonly tasks = signal<Task[]>([]);
-  readonly error = signal<string | null>(null);
-  readonly isLoading = signal<boolean>(true);
-  readonly deletingTaskId = signal<string | null>(null);
-  readonly deleteError = signal<string | null>(null);
-  readonly pagination = signal({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  });
-  readonly searchTerm = signal<string>('');
-  readonly selectedStatus = signal<taskStatus | ''>('');
-  readonly selectedPriority = signal<taskPriority | ''>('');
-  readonly sortBy = signal<TaskSortField>('createdAt');
-  readonly sortOrder = signal<TaskSortOrder>('desc');
-  readonly deleteSuccess = signal<string | null>(null);
+  private readonly refreshTasks$ = new Subject<void>();
+  private readonly searchChanges$ = new Subject<string>();
+  private readonly summaryRetry$ = new Subject<void>();
 
-  ngOnInit() {
-    this.searchChanges
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.pagination.update((current) => ({
-          ...current,
-          page: 1,
-        }));
-        this.fetchTasks();
-      });
+  protected readonly tasks = signal<Task[]>([]);
+  protected readonly error = signal('');
+  protected readonly isLoading = signal(true);
+  protected readonly deletingTaskId = signal<string | null>(null);
+  protected readonly taskToDelete = signal<Task | null>(null);
+  protected readonly deleteError = signal('');
+  protected readonly deleteSuccess = signal('');
+  protected readonly pagination = signal({ page: 1, limit: 10, total: 0, totalPages: 0 });
+  protected readonly searchTerm = signal('');
+  protected readonly selectedStatus = signal<taskStatus | ''>('');
+  protected readonly selectedPriority = signal<taskPriority | ''>('');
+  protected readonly selectedEmployeeId = signal('');
+  protected readonly employeeFilterError = signal('');
+  protected readonly sortBy = signal<TaskSortField>('createdAt');
+  protected readonly sortOrder = signal<TaskSortOrder>('desc');
+  protected readonly summary = signal<DashboardSummary | null>(null);
+  protected readonly summaryLoading = signal(true);
+  protected readonly summaryError = signal('');
 
-    this.fetchTasks();
+  protected readonly employees$ = this.employeeService.getAllEmployees(1, 100).pipe(
+    map((response) => response.data.employees),
+    catchError((responseError: HttpErrorResponse) => {
+      this.employeeFilterError.set(responseError.error?.message ?? 'Employee options could not be loaded.');
+      return of([] as Employee[]);
+    }),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  ngOnInit(): void {
+    this.refreshTaskSummary();
+    merge(this.refreshTasks$.pipe(map(() => false)), this.searchChanges$.pipe(map(() => true)))
+      .pipe(
+        startWith(false),
+        switchMap((debounceSearch) => {
+          this.isLoading.set(true);
+          this.error.set('');
+          return debounceSearch
+            ? timer(300).pipe(switchMap(() => this.loadTasks()))
+            : this.loadTasks();
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
-  fetchTasks() {
-    this.isLoading.set(true);
-    this.error.set(null);
+  protected onSearchChange(value: string): void {
+    this.searchTerm.set(value);
+    this.setPage(1);
+    this.searchChanges$.next(value);
+  }
+
+  protected onStatusChange(value: taskStatus | ''): void {
+    this.selectedStatus.set(value);
+    this.refreshFromFirstPage();
+  }
+
+  protected onPriorityChange(value: taskPriority | ''): void {
+    this.selectedPriority.set(value);
+    this.refreshFromFirstPage();
+  }
+
+  protected onEmployeeChange(value: string): void {
+    this.selectedEmployeeId.set(value);
+    this.refreshFromFirstPage();
+  }
+
+  protected onSortChange(value: TaskSortField): void {
+    this.sortBy.set(value);
+    this.refreshFromFirstPage();
+  }
+
+  protected sortColumn(field: TaskSortField): void {
+    if (this.sortBy() === field) {
+      this.toggleSortOrder();
+      return;
+    }
+    this.sortBy.set(field);
+    this.sortOrder.set('asc');
+    this.refreshFromFirstPage();
+  }
+
+  protected sortIndicator(field: TaskSortField): string {
+    if (this.sortBy() !== field) return '↕';
+    return this.sortOrder() === 'asc' ? '↑' : '↓';
+  }
+
+  protected toggleSortOrder(): void {
+    this.sortOrder.update((current) => (current === 'asc' ? 'desc' : 'asc'));
+    this.refreshFromFirstPage();
+  }
+
+  protected retryLoadingTasks(): void {
+    this.refreshTasks$.next();
+  }
+
+  protected retrySummary(): void {
+    this.summaryRetry$.next();
+  }
+
+  protected formatStatus(status: taskStatus): string {
+    switch (status) {
+      case 'todo': return 'To Do';
+      case 'in-progress': return 'In Progress';
+      case 'completed': return 'Completed';
+    }
+  }
+
+  protected formatPriority(priority: taskPriority): string {
+    return priority.charAt(0).toUpperCase() + priority.slice(1);
+  }
+
+  protected isOverdue(task: Task): boolean {
+    if (!task.dueDate || task.status === 'completed') return false;
+    const dueDate = new Date(task.dueDate);
+    if (Number.isNaN(dueDate.getTime())) return false;
+    dueDate.setUTCHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    return dueDate < today;
+  }
+
+  protected clearFilters(): void {
+    this.searchTerm.set('');
+    this.selectedStatus.set('');
+    this.selectedPriority.set('');
+    this.selectedEmployeeId.set('');
+    this.refreshFromFirstPage();
+  }
+
+  protected previousPage(): void {
+    if (this.pagination().page > 1) {
+      this.setPage(this.pagination().page - 1);
+      this.refreshTasks$.next();
+    }
+  }
+
+  protected nextPage(): void {
+    if (this.pagination().page < this.pagination().totalPages) {
+      this.setPage(this.pagination().page + 1);
+      this.refreshTasks$.next();
+    }
+  }
+
+  protected onViewTask(taskId: string): void {
+    void this.router.navigate(['/tasks', taskId]);
+  }
+
+  protected onAddTask(): void {
+    void this.router.navigate(['/tasks/new']);
+  }
+
+  protected onEditTask(taskId: string): void {
+    void this.router.navigate(['/tasks', taskId, 'edit']);
+  }
+
+  protected requestDeleteTask(task: Task): void {
+    if (this.deletingTaskId() || this.taskToDelete()) return;
+    this.deleteError.set('');
+    this.taskToDelete.set(task);
+  }
+
+  protected cancelDelete(): void {
+    if (this.deletingTaskId()) return;
+    this.taskToDelete.set(null);
+    this.deleteError.set('');
+  }
+
+  protected confirmDelete(): void {
+    const task = this.taskToDelete();
+    if (!task || this.deletingTaskId()) return;
+
+    this.deletingTaskId.set(task._id);
+    this.deleteError.set('');
+    this.deleteSuccess.set('');
     this.taskService
+      .deleteTask(task._id)
+      .pipe(
+        finalize(() => this.deletingTaskId.set(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.taskToDelete.set(null);
+          this.deleteSuccess.set('Task deleted successfully.');
+          const total = Math.max(0, this.pagination().total - 1);
+          const page = Math.max(
+            1,
+            Math.min(this.pagination().page, Math.ceil(total / this.pagination().limit) || 1),
+          );
+          this.pagination.update((current) => ({
+            ...current,
+            total,
+            totalPages: Math.ceil(total / current.limit),
+            page,
+          }));
+          this.refreshTasks$.next();
+          this.summaryRetry$.next();
+        },
+        error: (responseError: HttpErrorResponse) => {
+          this.deleteError.set(responseError.error?.message ?? 'Unable to delete task. Please try again.');
+        },
+      });
+  }
+
+  protected formatRecordRange(): string {
+    const { page, limit, total } = this.pagination();
+    if (!total) return 'No tasks';
+    return `Showing ${(page - 1) * limit + 1}–${Math.min(page * limit, total)} of ${total}`;
+  }
+
+  private refreshFromFirstPage(): void {
+    this.setPage(1);
+    this.refreshTasks$.next();
+  }
+
+  private setPage(page: number): void {
+    this.pagination.update((current) => ({ ...current, page }));
+  }
+
+  private loadTasks() {
+    return this.taskService
       .getAllTasks(
         this.pagination().page,
         this.pagination().limit,
-        this.searchTerm() || undefined,
+        this.searchTerm().trim() || undefined,
         this.selectedStatus() || undefined,
         this.selectedPriority() || undefined,
         this.sortBy(),
         this.sortOrder(),
+        this.selectedEmployeeId() || undefined,
       )
-      .subscribe({
-        next: (response) => {
+      .pipe(
+        tap((response) => {
           this.tasks.set(response.data.tasks);
           this.pagination.set(response.data.pagination);
-          this.isLoading.set(false);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.error.set(error.error?.message ?? 'An error occurred while fetching tasks.');
-          this.isLoading.set(false);
-        },
-      });
+        }),
+        catchError((responseError: HttpErrorResponse) => {
+          this.error.set(responseError.error?.message ?? 'Unable to load tasks. Please try again.');
+          this.tasks.set([]);
+          return EMPTY;
+        }),
+        finalize(() => this.isLoading.set(false)),
+      );
   }
 
-  onSearchChange(value: string) {
-    this.searchTerm.set(value);
-    this.searchChanges.next(value);
-  }
-
-  onStatusChange(value: taskStatus | '') {
-    this.selectedStatus.set(value);
-
-    this.pagination.update((current) => ({
-      ...current,
-      page: 1,
-    }));
-
-    this.fetchTasks();
-  }
-
-  onPriorityChange(value: taskPriority | '') {
-    this.selectedPriority.set(value);
-
-    this.pagination.update((current) => ({
-      ...current,
-      page: 1,
-    }));
-
-    this.fetchTasks();
-  }
-
-  onSortChange(value: TaskSortField) {
-    this.sortBy.set(value);
-
-    this.pagination.update((current) => ({
-      ...current,
-      page: 1,
-    }));
-
-    this.fetchTasks();
-  }
-
-  toggleSortOrder() {
-    this.sortOrder.update((current) => (current === 'asc' ? 'desc' : 'asc'));
-
-    this.pagination.update((current) => ({
-      ...current,
-      page: 1,
-    }));
-
-    this.fetchTasks();
-  }
-
-  previousPage() {
-    if (this.pagination().page <= 1) {
-      return;
-    }
-
-    this.pagination.update((current) => ({
-      ...current,
-      page: current.page - 1,
-    }));
-
-    this.fetchTasks();
-  }
-
-  nextPage() {
-    if (this.pagination().page >= this.pagination().totalPages) {
-      return;
-    }
-
-    this.pagination.update((current) => ({
-      ...current,
-      page: current.page + 1,
-    }));
-
-    this.fetchTasks();
-  }
-
-  deleteTask(taskId: string) {
-    if (this.deletingTaskId()) {
-      return;
-    }
-    if (!confirm('Are you sure you want to delete this task?')) {
-      return;
-    }
-
-    this.deletingTaskId.set(taskId);
-    this.deleteError.set(null);
-    this.deleteSuccess.set(null);
-    this.taskService.deleteTask(taskId).subscribe({
-      next: () => {
-        const remainingTasks = this.tasks().filter((task) => task._id !== taskId);
-
-        const currentPagination = this.pagination();
-        const updatedTotal = Math.max(0, currentPagination.total - 1);
-        const updatedTotalPages = Math.ceil(updatedTotal / currentPagination.limit);
-
-        this.tasks.set(remainingTasks);
-
-        this.pagination.update((current) => ({
-          ...current,
-          total: updatedTotal,
-          totalPages: updatedTotalPages,
-          page: remainingTasks.length === 0 && current.page > 1 ? current.page - 1 : current.page,
-        }));
-
-        this.deletingTaskId.set(null);
-        this.deleteSuccess.set('Task deleted successfully.');
-        // Fetch the previous page if the current page became empty.
-        if (remainingTasks.length === 0 && currentPagination.page > 1) {
-          this.fetchTasks();
-        }
-      },
-      error: (error: HttpErrorResponse) => {
-        this.deleteError.set(error.error?.message ?? 'An error occurred while deleting the task.');
-        this.deletingTaskId.set(null);
-      },
-    });
+  private refreshTaskSummary(): void {
+    this.summaryRetry$
+      .pipe(
+        startWith(void 0),
+        switchMap(() => {
+          this.summaryLoading.set(true);
+          this.summaryError.set('');
+          return this.dashboardService.getSummary().pipe(
+            tap((response) => this.summary.set(response.data)),
+            catchError((responseError: HttpErrorResponse) => {
+              this.summaryError.set(responseError.error?.message ?? 'Task summary could not be loaded.');
+              return EMPTY;
+            }),
+            finalize(() => this.summaryLoading.set(false)),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 }

@@ -1,117 +1,157 @@
-<h1>{{ isEditMode() ? 'Edit Task' : 'Create Task' }}</h1>
-@if (isLoadingTask()) {
-  <p role="status" aria-live="polite">Loading task details...</p>
-} @else if (taskLoadError()) {
-  <p role="alert">{{ taskLoadError() }}</p>
-  <button type="button" (click)="retryTaskLoading()">Retry</button>
-} @else {
-  <section class="task-form">
-    <form [formGroup]="taskForm" (ngSubmit)="onSubmit()">
-      <div class="form-group">
-        <label for="title">Title</label>
-        @if (taskForm.get('title')?.touched) {
-          @if (taskForm.get('title')?.hasError('required')) {
-            <p id="title-error" role="alert">Title is required.</p>
-          } @else if (taskForm.get('title')?.hasError('minlength')) {
-            <p role="alert">Title must be at least 3 characters long.</p>
-          } @else if (taskForm.get('title')?.hasError('maxlength')) {
-            <p role="alert">Title cannot exceed 100 characters.</p>
-          }
-        }
-        <input
-          id="title"
-          formControlName="title"
-          type="text"
-          [attr.aria-invalid]="taskForm.get('title')?.invalid && taskForm.get('title')?.touched"
-          aria-describedby="title-error"
-        />
-      </div>
+<section class="task-form-page" aria-labelledby="task-form-title">
+  <button class="back-link" type="button" (click)="onBackToTasks()">
+    <span aria-hidden="true">←</span> Back to Tasks
+  </button>
 
-      <div class="form-group">
-        <label for="description">Description</label>
-        @if (taskForm.get('description')?.touched) {
-          @if (taskForm.get('description')?.hasError('required')) {
-            <p role="alert">Description is required.</p>
-          } @else if (taskForm.get('description')?.hasError('maxlength')) {
-            <p role="alert">Description cannot exceed 2000 characters.</p>
-          }
-        }
-        <textarea id="description" formControlName="description"></textarea>
-      </div>
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">TASK MANAGEMENT</p>
+      <h1 id="task-form-title">{{ isEditMode ? 'Edit Task' : 'Add Task' }}</h1>
+      <p class="page-subtitle">{{ isEditMode ? 'Update task details and assignment.' : 'Create and assign a new task to your team.' }}</p>
+    </div>
+  </header>
 
-      <div class="form-group">
-        <label for="priority">Priority</label>
-        @if (taskForm.get('priority')?.invalid && taskForm.get('priority')?.touched) {
-          <p role="alert">Priority is required.</p>
-        }
-        <select id="priority" formControlName="priority">
-          <option value="">Select priority</option>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-        </select>
+  @if (isLoadingTask()) {
+    <section class="form-card loading-card" role="status" aria-live="polite" aria-busy="true">
+      <span class="loading-spinner" aria-hidden="true"></span>Loading task details…
+    </section>
+  } @else if (taskLoadError()) {
+    <section class="state-card" role="alert">
+      <span class="state-icon" aria-hidden="true">!</span>
+      <h2>Task details unavailable</h2>
+      <p>{{ taskLoadError() }}</p>
+      <div class="state-actions">
+        <button class="primary-button" type="button" (click)="retryTaskLoading()">Try again</button>
+        <button class="secondary-button" type="button" (click)="onCancel()">Cancel</button>
       </div>
-
-      <div class="form-group">
-        <label for="dueDate">Due Date</label>
-        <input id="dueDate" formControlName="dueDate" type="date" />
-      </div>
-
-      <div class="form-group">
-        <label for="employee">Assign to Employee</label>
-        @if (taskForm.get('employeeId')?.invalid && taskForm.get('employeeId')?.touched) {
-          <p role="alert">Please select an employee.</p>
+    </section>
+  } @else if (successMessage()) {
+    <section class="success-card" role="status" aria-live="polite">
+      <span class="success-icon" aria-hidden="true">✓</span>
+      <h2>{{ successMessage() }}</h2>
+      <p>You can return to the task list or open the task record.</p>
+      <div class="state-actions">
+        @if (savedTaskId()) {
+          <button class="primary-button" type="button" (click)="viewSavedTask()">View Task</button>
         }
-        @if (isLoadingEmployees()) {
-          <p role="status" aria-live="polite">Loading employees...</p>
-        } @else if (employeeError()) {
-          <p role="alert">{{ employeeError() }}</p>
-          <button type="button" (click)="retryEmployeeLoading()">Retry</button>
-        } @else if (employees().length === 0) {
-          <p>No employees available.</p>
-        } @else {
-          <select id="employee" formControlName="employeeId">
-            <option value="">Select an employee</option>
-
-            @for (employee of employees(); track employee._id) {
-              <option [value]="employee._id">{{ employee.name }}</option>
-            }
-          </select>
-        }
+        <button class="secondary-button" type="button" (click)="onBackToTasks()">Back to Tasks</button>
       </div>
-      @if (isEditMode()) {
-        <div class="form-group">
-          <label for="status">Status</label>
-          @if (taskForm.get('status')?.invalid && taskForm.get('status')?.touched) {
-            <p role="alert">Status is required.</p>
-          }
-          <select id="status" formControlName="status">
-            <option value="">Select status</option>
-            <option value="todo">To Do</option>
-            <option value="in-progress">In Progress</option>
-            <option value="completed">Completed</option>
-          </select>
+    </section>
+  } @else {
+    <form class="form-card" [formGroup]="taskForm" (ngSubmit)="onSubmit()" novalidate>
+      <section class="form-section" aria-labelledby="task-information-title">
+        <div class="section-heading">
+          <span class="section-icon" aria-hidden="true">01</span>
+          <div>
+            <h2 id="task-information-title">Task information</h2>
+            <p>Describe the work and set its priority.</p>
+          </div>
         </div>
+        <div class="field-grid">
+          <div class="form-field full-width">
+            <label for="title">Task title <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <input id="title" type="text" formControlName="title" maxlength="100" placeholder="e.g. Prepare the quarterly report" [attr.aria-invalid]="!!fieldError('title')" [attr.aria-describedby]="fieldError('title') ? 'title-error' : 'title-hint'" autocomplete="off" />
+            @if (fieldError('title'); as message) { <p id="title-error" class="field-error" role="alert">{{ message }}</p> }
+            @else { <p id="title-hint" class="field-hint">Use 3 to 100 characters.</p> }
+          </div>
+          <div class="form-field full-width">
+            <label for="description">Description <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <textarea id="description" formControlName="description" maxlength="2000" rows="5" placeholder="Add context, requirements or completion details…" [attr.aria-invalid]="!!fieldError('description')" [attr.aria-describedby]="fieldError('description') ? 'description-error' : null"></textarea>
+            @if (fieldError('description'); as message) { <p id="description-error" class="field-error" role="alert">{{ message }}</p> }
+          </div>
+          <div class="form-field">
+            <label for="priority">Priority <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <select id="priority" formControlName="priority" [attr.aria-invalid]="!!fieldError('priority')" [attr.aria-describedby]="fieldError('priority') ? 'priority-error' : null">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+            @if (fieldError('priority'); as message) { <p id="priority-error" class="field-error" role="alert">{{ message }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <section class="form-section" aria-labelledby="assignment-title">
+        <div class="section-heading">
+          <span class="section-icon" aria-hidden="true">02</span>
+          <div>
+            <h2 id="assignment-title">Assignment and schedule</h2>
+            <p>Choose an employee and an optional due date.</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="form-field">
+            <label for="employeeId">Assigned employee <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            @if (isLoadingEmployees()) {
+              <select id="employeeId" disabled aria-label="Loading employees"><option>Loading employees…</option></select>
+              <p class="field-hint" role="status">Loading employee directory…</p>
+            } @else if (employeeError()) {
+              <div class="field-load-error" role="alert">
+                <span>{{ employeeError() }}</span>
+                <button type="button" class="text-button" (click)="retryEmployeeLoading()">Retry</button>
+              </div>
+            } @else if (employees().length === 0 && !missingAssignedEmployee()) {
+              <select id="employeeId" disabled><option>No employees available</option></select>
+              <p class="field-error" role="alert">Add an employee before assigning a task.</p>
+            } @else {
+              <select id="employeeId" formControlName="employeeId" [attr.aria-invalid]="!!fieldError('employeeId')" [attr.aria-describedby]="fieldError('employeeId') ? 'employee-error' : null">
+                <option value="">Select an employee</option>
+                @if (missingAssignedEmployee(); as assigned) {
+                  <option [value]="assigned._id">{{ assigned.name }} (current assignee)</option>
+                }
+                @for (employee of employees(); track employee._id) {
+                  <option [value]="employee._id">{{ employee.name }} · {{ employee.department }}</option>
+                }
+              </select>
+              @if (fieldError('employeeId'); as message) { <p id="employee-error" class="field-error" role="alert">{{ message }}</p> }
+            }
+          </div>
+          <div class="form-field">
+            <label for="dueDate">Due date <span class="optional-label">Optional</span></label>
+            <input id="dueDate" type="date" formControlName="dueDate" [attr.aria-invalid]="!!fieldError('dueDate')" [attr.aria-describedby]="fieldError('dueDate') ? 'dueDate-error' : null" />
+            @if (fieldError('dueDate'); as message) { <p id="dueDate-error" class="field-error" role="alert">{{ message }}</p> }
+            @else { <p class="field-hint">Dates are saved in UTC.</p> }
+          </div>
+        </div>
+      </section>
+
+      @if (isEditMode) {
+        <section class="form-section" aria-labelledby="status-title">
+          <div class="section-heading">
+            <span class="section-icon" aria-hidden="true">03</span>
+            <div>
+              <h2 id="status-title">Task status</h2>
+              <p>Update the current progress state.</p>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="form-field">
+              <label for="status">Status <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+              <select id="status" formControlName="status" [attr.aria-invalid]="!!fieldError('status')" [attr.aria-describedby]="fieldError('status') ? 'status-error' : null">
+                <option value="todo">To Do</option>
+                <option value="in-progress">In Progress</option>
+                <option value="completed">Completed</option>
+              </select>
+              @if (fieldError('status'); as message) { <p id="status-error" class="field-error" role="alert">{{ message }}</p> }
+            </div>
+          </div>
+        </section>
       }
+
       @if (submitError()) {
-        <p role="alert">{{ submitError() }}</p>
+        <div class="feedback error-feedback" role="alert">{{ submitError() }}</div>
       }
-      @if (isSubmitting()) {
-        <p role="status" aria-live="polite">Saving task...</p>
-      }
-      <button
-        type="submit"
-        [disabled]="
-          taskForm.invalid ||
-          isSubmitting() ||
-          isLoadingTask() ||
-          isLoadingEmployees() ||
-          !!employeeError() ||
-          employees().length === 0
-        "
-      >
-        {{ isSubmitting() ? 'Saving...' : isEditMode() ? 'Update Task' : 'Save Task' }}
-      </button>
+
+      <footer class="form-actions">
+        <p><span class="required-mark" aria-hidden="true">*</span> Required fields</p>
+        <div class="action-buttons">
+          <button class="secondary-button" type="button" (click)="onCancel()" [disabled]="isSubmitting()">Cancel</button>
+          <button class="primary-button" type="submit" [disabled]="isSubmitting() || isLoadingEmployees() || !!employeeError() || (employees().length === 0 && !missingAssignedEmployee())">
+            @if (isSubmitting()) { <span class="button-spinner" aria-hidden="true"></span> }
+            {{ isSubmitting() ? (isEditMode ? 'Updating…' : 'Creating…') : (isEditMode ? 'Update Task' : 'Create Task') }}
+          </button>
+        </div>
+      </footer>
     </form>
-  </section>
-}
+  }
+</section>

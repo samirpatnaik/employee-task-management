@@ -1,34 +1,145 @@
-<section class="task-details">
-  <h1>Task Details</h1>
+@let response = task$ | async;
+@let employeeLookup = assignedEmployee$ | async;
 
-  @if (isLoading()) {
-    <p role="status" aria-live="polite">Loading task details...</p>
+@if (deleteDialogOpen()) {
+  <app-confirmation-dialog
+    title="Delete task?"
+    message="This task will be permanently deleted. This action cannot be undone."
+    confirmLabel="Delete Task"
+    cancelLabel="Cancel"
+    loadingLabel="Deleting…"
+    [itemDescription]="response?.data?.title ?? null"
+    [loading]="deleting()"
+    [errorMessage]="deleteError()"
+    (confirm)="onConfirmDelete()"
+    (cancel)="onCancelDelete()"
+  />
+}
+
+<section class="task-details-page" aria-labelledby="task-details-title">
+  <button class="back-link" type="button" (click)="onBackToList()">
+    <span aria-hidden="true">←</span> Back to Tasks
+  </button>
+
+  @if (loading()) {
+    <div class="loading-card" role="status" aria-live="polite" aria-busy="true">
+      <span class="loading-spinner" aria-hidden="true"></span>Loading task details…
+    </div>
   } @else if (error()) {
-    <p role="alert">{{ error() }}</p>
-    <button type="button" (click)="retryTaskDetails()">Retry</button>
-  } @else if (!task()) {
-    <p role="status">No task details found.</p>
-  } @else {
-    <div class="task-info">
-      <h2>{{ task()!.title }}</h2>
-      <p>{{ task()!.description }}</p>
+    <section class="state-card" role="alert">
+      <span class="state-icon error-icon" aria-hidden="true">!</span>
+      <h1>Task details unavailable</h1>
+      <p>{{ error() }}</p>
+      <button class="primary-button" type="button" (click)="retryTaskDetails()">Try again</button>
+    </section>
+  } @else if (notfound()) {
+    <section class="state-card">
+      <span class="state-icon" aria-hidden="true">?</span>
+      <h1>Task not found</h1>
+      <p>This task may have been removed or the link may be incorrect.</p>
+      <button class="secondary-button" type="button" (click)="onBackToList()">Back to Tasks</button>
+    </section>
+  } @else if (response; as taskResponse) {
+    @let task = taskResponse.data;
+    @if (deleteError()) {
+      <div class="feedback error-feedback" role="alert">{{ deleteError() }}</div>
+    }
 
-      <dl>
-        <dt>Status</dt>
-        <dd>{{ task()!.status }}</dd>
+    <header class="task-profile-card">
+      <div class="task-heading-copy">
+        <p class="eyebrow">TASK DETAILS</p>
+        <h1 id="task-details-title">{{ task.title }}</h1>
+        <div class="task-badges" aria-label="Task status and priority">
+          <span class="status-badge" [class.status-todo]="task.status === 'todo'" [class.status-progress]="task.status === 'in-progress'" [class.status-completed]="task.status === 'completed'">
+            <span class="badge-dot" aria-hidden="true"></span>{{ formatStatus(task.status) }}
+          </span>
+          <span class="priority-badge" [class.priority-low]="task.priority === 'low'" [class.priority-medium]="task.priority === 'medium'" [class.priority-high]="task.priority === 'high'">
+            {{ formatPriority(task.priority) }} priority
+          </span>
+        </div>
+      </div>
+      <div class="profile-actions">
+        <button class="primary-button" type="button" (click)="onEditTask()" [disabled]="deleting()">Edit Task</button>
+        <button class="danger-button" type="button" (click)="onDeleteTask()" [disabled]="deleting()">
+          {{ deleting() ? 'Deleting…' : 'Delete Task' }}
+        </button>
+      </div>
+    </header>
 
-        <dt>Priority</dt>
-        <dd>{{ task()!.priority }}</dd>
+    <div class="details-grid">
+      <section class="content-card overview-card" aria-labelledby="overview-title">
+        <div class="card-heading">
+          <div><p class="panel-eyebrow">WORK ITEM</p><h2 id="overview-title">Task overview</h2></div>
+          @if (isOverdue(task)) {
+            <span class="overdue-badge"><span aria-hidden="true">!</span> Overdue</span>
+          }
+        </div>
+        <div class="overview-content">
+          <h3>{{ task.title }}</h3>
+          <div class="description-block">
+            <h4>Description</h4>
+            <p>{{ task.description?.trim() || 'No description has been provided.' }}</p>
+          </div>
+          <div class="overview-facts">
+            <div class="fact-card">
+              <span class="fact-icon status-icon" aria-hidden="true">◷</span>
+              <span><small>Status</small><strong>{{ formatStatus(task.status) }}</strong></span>
+            </div>
+            <div class="fact-card">
+              <span class="fact-icon priority-icon" aria-hidden="true">◆</span>
+              <span><small>Priority</small><strong>{{ formatPriority(task.priority) }}</strong></span>
+            </div>
+            <div class="fact-card" [class.fact-overdue]="isOverdue(task)">
+              <span class="fact-icon due-icon" aria-hidden="true">▣</span>
+              <span><small>Due date</small><strong>{{ task.dueDate ? (task.dueDate | date:'MMM d, y':'UTC') : 'Not set' }}</strong></span>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        <dt>Employee name</dt>
-        <dd>{{ task()!.employeeId?.name ?? 'Not assigned' }}</dd>
+      <div class="side-stack">
+        <section class="content-card employee-card" aria-labelledby="assigned-employee-title">
+          <div class="card-heading">
+            <div><p class="panel-eyebrow">OWNERSHIP</p><h2 id="assigned-employee-title">Assigned employee</h2></div>
+          </div>
+          @if (task.employeeId; as assigned) {
+            @let employee = employeeLookup?.employee;
+            <a class="employee-profile" [routerLink]="['/employees', assigned._id]" [attr.aria-label]="'View employee ' + (employee?.name ?? assigned.name)">
+              <span class="avatar" aria-hidden="true">{{ initials(employee?.name ?? assigned.name) }}</span>
+              <span class="employee-copy">
+                <strong>{{ employee?.name ?? assigned.name }}</strong>
+                <span>{{ employee?.designation || 'Employee' }}</span>
+              </span>
+              <span class="employee-link-icon" aria-hidden="true">↗</span>
+            </a>
+            <dl class="employee-information">
+              <div><dt>Department</dt><dd>{{ employee?.department || assigned.department || 'Not available' }}</dd></div>
+              <div><dt>Email</dt><dd>@if (employee?.email || assigned.email) { <a [href]="'mailto:' + (employee?.email ?? assigned.email)">{{ employee?.email ?? assigned.email }}</a> } @else { Not available }</dd></div>
+            </dl>
+            @if (employeeLookup?.loading) { <p class="lookup-note" role="status">Loading employee profile…</p> }
+          } @else {
+            <div class="unassigned-state">
+              <span class="unassigned-avatar" aria-hidden="true">—</span>
+              <div><strong>Unassigned</strong><p>No employee is currently assigned to this task.</p></div>
+            </div>
+          }
+        </section>
 
-        <dt>Employee email</dt>
-        <dd>{{ task()!.employeeId?.email ?? 'Not available' }}</dd>
-
-        <dt>Due Date</dt>
-        <dd>{{ task()!.dueDate ? (task()!.dueDate | date: 'medium') : 'Not specified' }}</dd>
-      </dl>
+        <section class="content-card metadata-card" aria-labelledby="metadata-title">
+          <div class="card-heading">
+            <div><p class="panel-eyebrow">RECORD</p><h2 id="metadata-title">Task metadata</h2></div>
+          </div>
+          <dl class="metadata-list">
+            @if (task.createdAt) {
+              <div><dt>Created</dt><dd>{{ task.createdAt | date:'MMM d, y, h:mm a':'UTC' }}</dd></div>
+            }
+            @if (task.updatedAt) {
+              <div><dt>Last updated</dt><dd>{{ task.updatedAt | date:'MMM d, y, h:mm a':'UTC' }}</dd></div>
+            }
+            <div><dt>Due date</dt><dd [class.due-overdue]="isOverdue(task)">{{ task.dueDate ? (task.dueDate | date:'MMM d, y':'UTC') : 'Not set' }}</dd></div>
+          </dl>
+        </section>
+      </div>
     </div>
   }
 </section>

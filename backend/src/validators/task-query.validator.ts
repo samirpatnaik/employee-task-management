@@ -6,6 +6,7 @@ export const taskQuerySchema = z.strictObject({
   search: z.string().trim().optional(),
   status: z.enum(["todo", "in-progress", "completed"]).optional(),
   priority: z.enum(["low", "medium", "high"]).optional(),
+  employeeId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   sortBy: z
     .enum(["createdAt", "updatedAt", "title", "status", "priority", "dueDate"])
     .default("createdAt"),
