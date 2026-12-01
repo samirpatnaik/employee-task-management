@@ -2,7 +2,7 @@
 
 A full-stack application for managing employee records and tracking tasks, built with the **MEAN stack**: MongoDB, Express.js, Angular, and Node.js.
 
-**Project status:** Core Employee and Task workflows implemented; integration/regression testing and further hardening are ongoing.
+**Project status:** Employee and Task workflows are implemented with a redesigned, responsive Angular interface. Integration testing and further hardening are ongoing.
 
 ## Overview
 
@@ -41,22 +41,31 @@ The project emphasizes maintainable architecture, type safety, REST API design, 
 
 ## Features
 
+### Dashboard
+
+- Workforce KPIs for total employees, tasks, completed tasks, pending tasks, and overdue tasks.
+- Task status and priority distributions, including zero-count categories.
+- Five most recently updated tasks with their assigned employee and department where available.
+- Refresh, loading, retry, error, and empty states.
+- Dashboard statistics are retrieved from a backend aggregation endpoint rather than loading full Employee and Task collections.
+
 ### Employee Management
 
 - Create, view, update, and delete employee records.
 - Employee list with server-backed search, filtering, and pagination.
-- Employee details page.
+- Sortable employee directory with department filters and view, edit, and delete actions.
+- Employee details page with profile information and paginated assigned tasks.
 - Reusable employee table component.
 - Reactive employee forms with validation and field-level feedback.
 - Loading, error, empty, and retry states.
-- Delete confirmation and success/error feedback.
+- Shared, accessible delete confirmation modal with loading and retryable error states.
 - Pagination handling when a deletion leaves the current page empty.
 
 ### Task Management
 
 - Create, view, update, and delete tasks.
 - Assign tasks to employees through the employee relationship.
-- View task details, including the assigned employee.
+- View task details, including assigned employee profile information and task metadata.
 - Set task status:
   - `todo`
   - `in-progress`
@@ -68,14 +77,23 @@ The project emphasizes maintainable architecture, type safety, REST API design, 
 - Optional task due date.
 - Shared task form for create and edit workflows.
 - Task list search across title and description.
-- Filter tasks by status and priority.
+- Filter tasks by status, priority, and assigned employee.
 - Sort tasks by supported fields in ascending or descending order.
 - Server-side pagination.
+- Task details and create/edit forms with priority controls and edit-mode status updates.
+- Optional due dates are edited as calendar dates and sent to the API as UTC ISO datetimes.
 - Loading, error, empty, retry, and deletion feedback states.
+- Shared delete confirmation modal for Employee and Task deletion.
+
+### Application Shell and Design System
+
+- Responsive navigation shell with a dark navy sidebar and mobile drawer.
+- Shared visual language across the Dashboard, Employee, and Task pages.
+- Responsive layouts for directory tables and detail/form pages.
 
 ### API Validation and Error Handling
 
-- Validate request bodies, query parameters, and route parameters.
+- Validate request bodies and list query parameters.
 - Validate task list query parameters, including page, limit, search, status, priority, sort field, and sort order.
 - Return structured validation errors with field names and messages.
 - Handle common API errors, including invalid IDs, missing records, model validation failures, duplicate values, and unexpected server errors.
@@ -102,6 +120,7 @@ The task list API supports server-side query parameters:
 | `search` | Search task title and description | Optional, case-insensitive |
 | `status` | Filter by task status | `todo`, `in-progress`, `completed` |
 | `priority` | Filter by task priority | `low`, `medium`, `high` |
+| `employeeId` | Filter by assigned employee | A valid Employee ID |
 | `sortBy` | Field used for sorting | `createdAt`, `updatedAt`, `title`, `status`, `priority`, `dueDate`; default `createdAt` |
 | `sortOrder` | Sort direction | `asc` or `desc`; default `desc` |
 
@@ -109,7 +128,7 @@ Search, filters, sorting, and pagination are handled by the backend rather than 
 
 ## API Overview
 
-The backend exposes REST endpoints for the Employee and Task resources. The route files are the source of truth for the exact paths and any additional endpoint-specific behavior.
+The backend exposes REST endpoints for Employee, Task, and Dashboard resources. The route files are the source of truth for the exact paths and any additional endpoint-specific behavior.
 
 Typical resource operations include:
 
@@ -125,8 +144,10 @@ Typical resource operations include:
 | Tasks | `POST` | Create a task |
 | Tasks | `PATCH` | Update a task |
 | Tasks | `DELETE` | Delete a task |
+| Dashboard | `GET` | Retrieve workforce and task summary statistics |
 
 Check `backend/src/routes/` for the configured base paths and route definitions.
+The dashboard summary endpoint is `GET /api/dashboard/summary`.
 
 ## Project Structure
 
@@ -151,6 +172,10 @@ employee-task-management/
 │   ├── src/
 │   │   └── app/
 │   │       ├── features/
+│   │       │   ├── dashboard/
+│   │       │   │   ├── models/
+│   │       │   │   ├── pages/dashboard/
+│   │       │   │   └── services/
 │   │       │   ├── employees/
 │   │       │   │   ├── components/
 │   │       │   │   ├── models/
@@ -160,6 +185,8 @@ employee-task-management/
 │   │       │       ├── models/
 │   │       │       ├── pages/
 │   │       │       └── services/
+│   │       ├── shared/
+│   │       │   └── components/confirmation-dialog/
 │   │       └── app.routes.ts
 │   ├── angular.json
 │   └── package.json
@@ -167,7 +194,7 @@ employee-task-management/
 └── README.md
 ```
 
-The feature folders separate Employee and Task functionality. Within the backend, controllers handle HTTP requests, services contain application logic, models define MongoDB documents, and validators/middleware handle incoming request validation and errors.
+The feature folders separate Dashboard, Employee, and Task functionality. Page components are lazy-loaded through the Angular router; shared UI such as the confirmation dialog lives under `app/shared`. Within the backend, controllers handle HTTP requests, services contain application logic, models define MongoDB documents, and validators/middleware handle incoming request validation and errors.
 
 ## Getting Started
 
@@ -192,12 +219,12 @@ cd backend
 npm install
 ```
 
-Create a `.env` file in the backend directory using `.env.example` as a reference. Configure the MongoDB connection string and server port using the variable names expected by the backend configuration.
+Create a `.env` file in the backend directory using `.env.example` as a reference. Configure `MONGODB_URI` and `PORT`; the example uses port `3000` for the API.
 
-Start the backend using the development script defined in `backend/package.json`. To see the available scripts:
+Start the backend in a terminal from `backend/`:
 
 ```bash
-npm run
+npm run dev
 ```
 
 ### 3. Install and start the frontend
@@ -209,30 +236,44 @@ cd frontend
 npm install
 ```
 
-List the available scripts:
+Start the Angular development server from `frontend/`:
 
 ```bash
-npm run
+npm start
 ```
-
-Start the Angular development server using the script defined in `frontend/package.json`.
 
 ### 4. Open the application
 
-Open the local frontend URL printed by the Angular development server. Ensure the backend is running and the frontend API configuration points to the correct backend address.
+Open `http://localhost:4200/`. The current frontend Employee, Task, and Dashboard services call the API at `http://localhost:3000`; keep the backend `PORT` aligned with that address for local development.
 
-> Exact script names, ports, and environment variable names are defined by the current project configuration. Refer to the package files and `.env.example` rather than assuming defaults.
+### Frontend verification
+
+From `frontend/`, run the existing unit tests and production build:
+
+```bash
+npm test -- --watch=false
+npm run build
+```
+
+From `backend/`, compile the backend TypeScript:
+
+```bash
+npm run build
+```
 
 ## Validation and Testing
 
-The implemented workflows have been exercised during development, including:
+The frontend has unit tests for key components and service behavior. Current package scripts provide frontend tests and builds, and a backend TypeScript build. The project does not currently define a backend test or lint script.
+
+The implemented workflows include:
 
 - Employee and Task create, read, update, and delete operations.
 - Task assignment to an employee.
 - Task search, status/priority filtering, sorting, and pagination.
 - API validation for invalid query parameters, request payloads, and IDs.
 - Handling missing records and backend failures.
-- Frontend loading/error states, retry behavior, and deletion feedback.
+- Dashboard refresh, analytics, loading/error/empty states, and deletion feedback.
+- Frontend loading/error states and retry behavior across Employee and Task pages.
 - Pagination behavior after deleting the final record on a page.
 
 Selected Angular components include unit-test files. Run the test scripts defined in the relevant `package.json` files to execute the current automated test suites.
@@ -254,7 +295,7 @@ The project aims to follow these practices:
 
 ## Current Development Focus
 
-The main Employee and Task workflows and their frontend quality improvements have been implemented. The next development focus is:
+The main Employee and Task workflows and redesigned frontend pages have been implemented. The next development focus is:
 
 - End-to-end integration and regression testing across Employee and Task workflows.
 - Reviewing edge cases and relationship consistency.
