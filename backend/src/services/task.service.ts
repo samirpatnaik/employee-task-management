@@ -61,7 +61,7 @@ export const getAllTasks = async (
   const [tasks, total] = await Promise.all([
     Task.find(filter)
       .populate("employeeId", "name email department")
-      .sort({ [sortBy]: sortOrder === "asc" ? 1 : -1 })
+      .sort({ [sortBy]: sortOrder === "asc" ? 1 : -1, _id: 1 })
       .skip(skip)
       .limit(limit),
     Task.countDocuments(filter),

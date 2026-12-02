@@ -3,10 +3,12 @@ import { z } from "zod";
 export const createTaskSchema = z.strictObject({
   title: z
     .string()
+    .trim()
     .min(3, { message: "Title must be at least 3 characters long" })
     .max(100, { message: "Title must be at most 100 characters long" }),
   description: z
     .string()
+    .trim()
     .min(1, { message: "Description is required" })
     .max(2000, { message: "Description must be at most 2000 characters long" }),
   priority: z.enum(["low", "medium", "high"]).optional(),
@@ -20,11 +22,13 @@ export const updateTaskSchema = z
   .strictObject({
     title: z
       .string()
+      .trim()
       .min(3, { message: "Title must be at least 3 characters long" })
       .max(100, { message: "Title must be at most 100 characters long" })
       .optional(),
     description: z
       .string()
+      .trim()
       .min(1, { message: "Description is required" })
       .max(2000, {
         message: "Description must be at most 2000 characters long",

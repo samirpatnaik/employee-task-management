@@ -2,7 +2,7 @@ export interface CreateTaskDto {
   title: string;
   description: string;
   priority?: "low" | "medium" | "high";
-  dueDate?: Date;
+  dueDate?: string;
   employeeId: string; // Assuming employeeId is a string representation of ObjectId
 }
 

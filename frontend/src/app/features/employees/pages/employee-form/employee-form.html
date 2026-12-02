@@ -14,6 +14,9 @@
   @if (error()) {
     <div class="feedback error-feedback" role="alert">{{ error() }}</div>
   }
+  @if (noChangesMessage()) {
+    <div class="feedback info-feedback" role="status">{{ noChangesMessage() }}</div>
+  }
 
   @if (isLoadingEmployee()) {
     <section class="form-card loading-card" role="status" aria-live="polite" aria-busy="true">

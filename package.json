@@ -1,0 +1,11 @@
+{
+  "name": "employee-task-management-tooling",
+  "private": true,
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.74.0"
+  }
+}

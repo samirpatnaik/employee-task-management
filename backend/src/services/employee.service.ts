@@ -1,5 +1,8 @@
-import Employee from "../models/employee.model";
+import Employee, { type IEmployee } from "../models/employee.model";
+import Task from "../models/task.model";
 import { CreateEmployeeDto, UpdateEmployeeDto } from "../dtos/employee.dto";
+import { AppError } from "../utils/appError";
+import type { QueryFilter } from "mongoose";
 
 export const createEmployee = async (employeeData: CreateEmployeeDto) => {
   const employee = new Employee(employeeData);
@@ -17,7 +20,7 @@ export const getAllEmployees = async (
 ) => {
   const skip = (page - 1) * limit;
 
-  const filter: Record<string, any> = {};
+  const filter: QueryFilter<IEmployee> = {};
   if (status) {
     filter.status = status;
   }
@@ -74,5 +77,16 @@ export const updateEmployee = async (
 };
 
 export const deleteEmployee = async (id: string) => {
+  const employeeExists = await Employee.exists({ _id: id });
+  if (!employeeExists) return null;
+
+  const hasAssignedTasks = await Task.exists({ employeeId: id });
+  if (hasAssignedTasks) {
+    throw new AppError(
+      "Employee cannot be deleted while assigned tasks exist. Reassign the tasks first.",
+      409,
+    );
+  }
+
   return await Employee.findByIdAndDelete(id);
 };

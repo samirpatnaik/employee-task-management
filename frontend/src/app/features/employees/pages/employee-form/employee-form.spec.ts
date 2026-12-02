@@ -101,6 +101,31 @@ describe('EmployeeForm', () => {
     expect(navigate).toHaveBeenCalledWith(['/employees'], { state: { employeeCreated: true } });
   });
 
+  it('rejects whitespace-only required values and trims submitted employee strings', async () => {
+    createFixture();
+    await fixture.whenStable();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const element = fixture.nativeElement as HTMLElement;
+    fillRequiredFields(element);
+    const name = element.querySelector<HTMLInputElement>('#name')!;
+    name.value = '   ';
+    name.dispatchEvent(new Event('input'));
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(createEmployee).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('Full name is required.');
+
+    name.value = '  Avery Morgan  ';
+    name.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLInputElement>('#department')!.value = '  Engineering  ';
+    element.querySelector<HTMLInputElement>('#department')!.dispatchEvent(new Event('input'));
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(createEmployee).toHaveBeenCalledWith(expect.objectContaining({ name: 'Avery Morgan', department: 'Engineering' }));
+    expect(name.value).toBe('  Avery Morgan  ');
+    expect(navigate).toHaveBeenCalled();
+  });
+
   it('loads edit values, exposes status, and submits only changed fields', async () => {
     TestBed.overrideProvider(ActivatedRoute, {
       useValue: { snapshot: { paramMap: convertToParamMap({ id: 'employee-1' }) } },
@@ -125,6 +150,19 @@ describe('EmployeeForm', () => {
 
     expect(updateEmployee).toHaveBeenCalledWith('employee-1', { name: 'Avery Morgan Lee', status: 'inactive' });
     expect(navigate).toHaveBeenCalledWith(['/employees', 'employee-1'], { state: { employeeUpdated: true } });
+  });
+
+  it('does not request an update when normalized form values are unchanged', async () => {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: { snapshot: { paramMap: convertToParamMap({ id: 'employee-1' }) } },
+    });
+    createFixture();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(updateEmployee).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('No changes to save.');
   });
 
   it('retains form values and shows server validation errors after a failed create', async () => {

@@ -81,30 +81,92 @@
         </div>
         <div class="field-grid">
           <div class="form-field">
-            <label for="employeeId">Assigned employee <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
-            @if (isLoadingEmployees()) {
-              <select id="employeeId" disabled aria-label="Loading employees"><option>Loading employees…</option></select>
-              <p class="field-hint" role="status">Loading employee directory…</p>
-            } @else if (employeeError()) {
-              <div class="field-load-error" role="alert">
-                <span>{{ employeeError() }}</span>
-                <button type="button" class="text-button" (click)="retryEmployeeLoading()">Retry</button>
-              </div>
-            } @else if (employees().length === 0 && !missingAssignedEmployee()) {
-              <select id="employeeId" disabled><option>No employees available</option></select>
-              <p class="field-error" role="alert">Add an employee before assigning a task.</p>
-            } @else {
-              <select id="employeeId" formControlName="employeeId" [attr.aria-invalid]="!!fieldError('employeeId')" [attr.aria-describedby]="fieldError('employeeId') ? 'employee-error' : null">
-                <option value="">Select an employee</option>
-                @if (missingAssignedEmployee(); as assigned) {
-                  <option [value]="assigned._id">{{ assigned.name }} (current assignee)</option>
+            <label id="employee-label" for="employeeId">Assigned employee <span class="required-mark" aria-hidden="true">*</span><span class="visually-hidden">required</span></label>
+            <div class="employee-selector">
+              <button
+                #employeeSelectorTrigger
+                id="employeeId"
+                class="employee-selector-trigger"
+                type="button"
+                aria-haspopup="listbox"
+                [attr.aria-expanded]="employeeSelectorOpen()"
+                [attr.aria-controls]="employeeSelectorOpen() ? 'employee-options' : null"
+                [attr.aria-label]="selectedEmployee() ? 'Assigned employee, selected ' + selectedEmployee()?.name + '. Activate to change.' : 'Assigned employee, required. Choose an employee.'"
+                [attr.aria-invalid]="!!fieldError('employeeId')"
+                [attr.aria-describedby]="fieldError('employeeId') ? 'employee-error' : null"
+                (click)="toggleEmployeeSelector()"
+                (keydown)="onEmployeeTriggerKeydown($event)"
+              >
+                @if (selectedEmployee(); as selected) {
+                  <span class="selected-employee-copy"><strong>{{ selected.name }}</strong><span>{{ selected.email }} · {{ selected.department }}</span></span>
+                } @else {
+                  <span class="selector-placeholder">Choose an employee</span>
                 }
-                @for (employee of employees(); track employee._id) {
-                  <option [value]="employee._id">{{ employee.name }} · {{ employee.department }}</option>
-                }
-              </select>
-              @if (fieldError('employeeId'); as message) { <p id="employee-error" class="field-error" role="alert">{{ message }}</p> }
+                <span class="selector-chevron" aria-hidden="true">⌄</span>
+              </button>
+              @if (employeeSelectorOpen()) {
+                <div class="employee-selector-panel">
+                  @if (selectedEmployee(); as selected) {
+                    <p class="selected-employee-note" role="status">Currently selected: {{ selected.name }}</p>
+                  }
+                  <label class="visually-hidden" for="employee-search">Search employees by name, email, department or designation</label>
+                  <input
+                    #employeeSearchInput
+                    id="employee-search"
+                    class="employee-search-input"
+                    type="search"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-controls="employee-options"
+                    [attr.aria-expanded]="employeeSelectorOpen()"
+                    [attr.aria-activedescendant]="activeEmployeeIndex() >= 0 ? 'employee-option-' + activeEmployeeIndex() : null"
+                    [value]="employeeSearchTerm()"
+                    placeholder="Search name, email, department or designation…"
+                    (input)="onEmployeeSearchInput($event)"
+                    (keydown)="onEmployeeSearchKeydown($event)"
+                  />
+                  @if (isLoadingEmployees()) {
+                    <p class="employee-selector-state" role="status" aria-live="polite">Searching employees…</p>
+                  } @else if (employeeError()) {
+                    <div class="employee-selector-error" role="alert">
+                      <span>{{ employeeError() }}</span>
+                      <button type="button" class="text-button" (click)="retryEmployeeLoading()">Retry</button>
+                    </div>
+                  } @else if (employees().length) {
+                    <p class="employee-result-count" role="status" aria-live="polite">{{ employeeTotal() }} employee{{ employeeTotal() === 1 ? '' : 's' }} found</p>
+                  } @else {
+                    <p class="employee-selector-state" role="status">{{ employeeSearchTerm() ? 'No employees match your search.' : 'No employees available.' }}</p>
+                  }
+                  <ul id="employee-options" class="employee-options" role="listbox" aria-label="Employee search results">
+                    @if (!isLoadingEmployees() && !employeeError()) {
+                      @for (employee of employees(); track employee._id; let index = $index) {
+                        <!-- The input owns keyboard focus via aria-activedescendant; option selection is keyboard-handled there. -->
+                        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+                        <li
+                          [id]="'employee-option-' + index"
+                          role="option"
+                          [attr.aria-selected]="taskForm.controls.employeeId.value === employee._id"
+                          [class.active-option]="activeEmployeeIndex() === index"
+                          (mouseenter)="activateEmployeeOption(index)"
+                          (click)="selectEmployee(employee)"
+                        >
+                          <strong>{{ employee.name }}</strong>
+                          <span>{{ employee.email }}</span>
+                          <small>{{ employee.department }} · {{ employee.designation }}</small>
+                        </li>
+                      }
+                    }
+                  </ul>
+                  @if (!isLoadingEmployees() && !employeeError() && employeePage() < employeeTotalPages()) {
+                    <button class="load-more-employees" type="button" (click)="loadMoreEmployees()">Load more employees</button>
+                  }
+                </div>
+              }
+            </div>
+            @if (employees().length === 0 && !employeeSelectorOpen() && !selectedEmployee() && !isLoadingEmployees() && !employeeError()) {
+              <p class="field-hint">Open the selector to search the employee directory.</p>
             }
+            @if (fieldError('employeeId'); as message) { <p id="employee-error" class="field-error" role="alert">{{ message }}</p> }
           </div>
           <div class="form-field">
             <label for="dueDate">Due date <span class="optional-label">Optional</span></label>
@@ -146,7 +208,7 @@
         <p><span class="required-mark" aria-hidden="true">*</span> Required fields</p>
         <div class="action-buttons">
           <button class="secondary-button" type="button" (click)="onCancel()" [disabled]="isSubmitting()">Cancel</button>
-          <button class="primary-button" type="submit" [disabled]="isSubmitting() || isLoadingEmployees() || !!employeeError() || (employees().length === 0 && !missingAssignedEmployee())">
+          <button class="primary-button" type="submit" [disabled]="isSubmitting()">
             @if (isSubmitting()) { <span class="button-spinner" aria-hidden="true"></span> }
             {{ isSubmitting() ? (isEditMode ? 'Updating…' : 'Creating…') : (isEditMode ? 'Update Task' : 'Create Task') }}
           </button>

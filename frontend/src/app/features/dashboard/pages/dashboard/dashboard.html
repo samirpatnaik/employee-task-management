@@ -102,7 +102,7 @@
               @for (task of data.recentTasks; track task._id) {
                 <tr>
                   <td><a class="task-title-link" [routerLink]="['/tasks', task._id]">{{ task.title }}</a><span class="task-updated">Updated {{ task.updatedAt | date:'MMM d, y':'UTC' }}</span></td>
-                  <td><span class="assignee-name">{{ task.employeeId?.name ?? 'Unassigned' }}</span>@if (task.employeeId?.department) { <span class="assignee-department">{{ task.employeeId?.department }}</span> }</td>
+                  <td><span class="assignee-name">{{ task.employeeId?.name ?? 'Unassigned' }}</span>@if (task.employeeId?.department) { <span class="assignee-department">{{ task.employeeId.department }}</span> }</td>
                   <td><span class="status-badge" [class.status-todo]="task.status === 'todo'" [class.status-progress]="task.status === 'in-progress'" [class.status-completed]="task.status === 'completed'"><span class="badge-dot"></span>{{ statusLabel(task.status) }}</span></td>
                   <td><span class="priority-badge" [class.priority-low]="task.priority === 'low'" [class.priority-medium]="task.priority === 'medium'" [class.priority-high]="task.priority === 'high'"><span class="priority-mark" aria-hidden="true"></span>{{ priorityLabel(task.priority) }}</span></td>
                   <td><span [class.due-overdue]="isOverdue(task)">{{ task.dueDate ? (task.dueDate | date:'MMM d, y':'UTC') : 'No due date' }}</span>@if (isOverdue(task)) { <span class="overdue-caption">Overdue</span> }</td>

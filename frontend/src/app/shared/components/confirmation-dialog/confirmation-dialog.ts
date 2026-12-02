@@ -23,7 +23,7 @@ export class ConfirmationDialog implements AfterViewInit, OnDestroy {
   readonly errorMessage = input('');
 
   readonly confirm = output<void>();
-  readonly cancel = output<void>();
+  readonly dismiss = output<void>();
 
   ngAfterViewInit(): void {
     this.previouslyFocused = this.document.activeElement instanceof HTMLElement
@@ -57,7 +57,7 @@ export class ConfirmationDialog implements AfterViewInit, OnDestroy {
   protected cancelAction(): void {
     if (this.loading()) return;
     this.closeDialog();
-    this.cancel.emit();
+    this.dismiss.emit();
   }
 
   protected onDialogCancel(event: Event): void {
@@ -65,7 +65,7 @@ export class ConfirmationDialog implements AfterViewInit, OnDestroy {
       event.preventDefault();
       return;
     }
-    this.cancel.emit();
+    this.dismiss.emit();
   }
 
   protected onDialogClick(event: MouseEvent): void {

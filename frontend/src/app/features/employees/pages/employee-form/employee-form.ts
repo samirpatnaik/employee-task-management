@@ -1,11 +1,26 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, tap } from 'rxjs';
 import { Employee, EmployeeCreateRequest, EmployeeUpdateRequest } from '../../models/employee.model';
 import { EmployeeService } from '../../services/employee.service';
+
+const trimmedRequired: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
+  String(control.value ?? '').trim().length ? null : { required: true };
+const trimmedMinLength = (minimum: number): ValidatorFn => (control: AbstractControl): ValidationErrors | null => {
+  const actualLength = String(control.value ?? '').trim().length;
+  return actualLength >= minimum ? null : { minlength: { requiredLength: minimum, actualLength } };
+};
+const trimmedMaxLength = (maximum: number): ValidatorFn => (control: AbstractControl): ValidationErrors | null => {
+  const actualLength = String(control.value ?? '').trim().length;
+  return actualLength <= maximum ? null : { maxlength: { requiredLength: maximum, actualLength } };
+};
+const trimmedEmail: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
+  const trimmedControl = new FormControl(String(control.value ?? '').trim(), { nonNullable: true });
+  return Validators.email(trimmedControl);
+};
 
 @Component({
   imports: [ReactiveFormsModule],
@@ -25,16 +40,17 @@ export class EmployeeForm {
   protected readonly isEditMode = !!this.employeeId;
   protected readonly saving = signal(false);
   protected readonly error = signal('');
+  protected readonly noChangesMessage = signal('');
   protected readonly apiFieldErrors = signal<Record<string, string>>({});
   protected readonly isLoadingEmployee = signal(false);
   protected readonly loadError = signal('');
 
   protected readonly employeeForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
-    email: ['', [Validators.required, Validators.email]],
+    name: ['', [trimmedRequired, trimmedMinLength(2), trimmedMaxLength(100)]],
+    email: ['', [trimmedRequired, trimmedEmail]],
     phone: [''],
-    department: ['', [Validators.required, Validators.minLength(2)]],
-    designation: ['', [Validators.required, Validators.minLength(2)]],
+    department: ['', [trimmedRequired, trimmedMinLength(2)]],
+    designation: ['', [trimmedRequired, trimmedMinLength(2)]],
     status: this.fb.nonNullable.control<'active' | 'inactive'>('active'),
   });
 
@@ -43,6 +59,7 @@ export class EmployeeForm {
       .pipe(
         tap(() => {
           this.error.set('');
+          this.noChangesMessage.set('');
           this.apiFieldErrors.set({});
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -105,8 +122,8 @@ export class EmployeeForm {
     if (control.touched && control.hasError('minlength')) {
       const labels: Record<string, string> = {
         name: 'Full name must be at least 2 characters.',
-        department: 'Department must be at least 2 characters.',
-        designation: 'Designation must be at least 2 characters.',
+        department: 'Department must be at least 2 non-whitespace characters.',
+        designation: 'Designation must be at least 2 non-whitespace characters.',
       };
       return labels[field] ?? '';
     }
@@ -117,6 +134,7 @@ export class EmployeeForm {
 
   protected clearSubmissionErrors(): void {
     this.error.set('');
+    this.noChangesMessage.set('');
     this.apiFieldErrors.set({});
   }
 
@@ -145,18 +163,31 @@ export class EmployeeForm {
 
     this.error.set('');
     this.apiFieldErrors.set({});
-    this.saving.set(true);
     const formData = this.employeeForm.getRawValue();
+    const normalized = {
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      department: formData.department.trim(),
+      designation: formData.designation.trim(),
+      status: formData.status,
+    };
 
     if (this.isEditMode && this.employeeId && this.originalEmployee) {
       const updateData: EmployeeUpdateRequest = {};
-      if (formData.name !== this.originalEmployee.name) updateData.name = formData.name;
-      if (formData.email !== this.originalEmployee.email) updateData.email = formData.email;
-      if ((formData.phone || '') !== (this.originalEmployee.phone || '')) updateData.phone = formData.phone;
-      if (formData.department !== this.originalEmployee.department) updateData.department = formData.department;
-      if (formData.designation !== this.originalEmployee.designation) updateData.designation = formData.designation;
-      if (formData.status !== this.originalEmployee.status) updateData.status = formData.status;
+      if (normalized.name !== this.originalEmployee.name.trim()) updateData.name = normalized.name;
+      if (normalized.email !== this.originalEmployee.email.trim()) updateData.email = normalized.email;
+      if (normalized.phone !== (this.originalEmployee.phone ?? '').trim()) updateData.phone = normalized.phone;
+      if (normalized.department !== this.originalEmployee.department.trim()) updateData.department = normalized.department;
+      if (normalized.designation !== this.originalEmployee.designation.trim()) updateData.designation = normalized.designation;
+      if (normalized.status !== this.originalEmployee.status) updateData.status = normalized.status;
 
+      if (!Object.keys(updateData).length) {
+        this.noChangesMessage.set('No changes to save. Your employee details are up to date.');
+        return;
+      }
+
+      this.saving.set(true);
       this.employeeService
         .updateEmployee(this.employeeId, updateData)
         .pipe(
@@ -171,12 +202,13 @@ export class EmployeeForm {
     }
 
     const createData: EmployeeCreateRequest = {
-      name: formData.name,
-      email: formData.email,
-      department: formData.department,
-      designation: formData.designation,
-      ...(formData.phone ? { phone: formData.phone } : {}),
+      name: normalized.name,
+      email: normalized.email,
+      department: normalized.department,
+      designation: normalized.designation,
+      ...(normalized.phone ? { phone: normalized.phone } : {}),
     };
+    this.saving.set(true);
     this.employeeService
       .createEmployee(createData)
       .pipe(

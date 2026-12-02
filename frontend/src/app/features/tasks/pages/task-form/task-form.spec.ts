@@ -23,7 +23,7 @@ const anotherEmployee = { ...assignedEmployee, _id: '64b7f56a3c9d2e1a8b7c6d51', 
 const employeesResponse: EmployeeListResponse = {
   success: true,
   message: 'Employees retrieved successfully',
-  data: { employees: [assignedEmployee, anotherEmployee], pagination: { page: 1, limit: 100, total: 2, totalPages: 1 } },
+  data: { employees: [assignedEmployee, anotherEmployee], pagination: { page: 1, limit: 20, total: 2, totalPages: 1 } },
 };
 const task = {
   _id: 'task-1',
@@ -80,26 +80,103 @@ describe('TaskForm', () => {
     fixture.detectChanges();
   }
 
+  function openEmployeeSelector(): void {
+    const trigger = fixture.nativeElement.querySelector('#employeeId') as HTMLButtonElement;
+    if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
+    fixture.detectChanges();
+  }
+
+  function chooseEmployee(name = assignedEmployee.name): void {
+    openEmployeeSelector();
+    const element = fixture.nativeElement as HTMLElement;
+    const option = Array.from(element.querySelectorAll<HTMLElement>('.employee-options [role="option"]'))
+      .find((candidate) => candidate.textContent?.includes(name));
+    if (!option) throw new Error(`Employee option ${name} was not found`);
+    option.click();
+    fixture.detectChanges();
+  }
+
   function submit(): void {
     const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
   }
 
-  it('loads employee choices and keeps the create status default without exposing status controls', () => {
+  it('loads employee choices on demand and keeps the create status default without exposing status controls', async () => {
     const element = fixture.nativeElement as HTMLElement;
-    expect(getAllEmployees).toHaveBeenCalledWith(1, 100, undefined, undefined, undefined, 'name', 'asc');
-    expect(Array.from(element.querySelectorAll('#employeeId option')).map((option) => option.textContent?.trim())).toContain('Avery Morgan · Engineering');
+    expect(getAllEmployees).not.toHaveBeenCalled();
+    openEmployeeSelector();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(getAllEmployees).toHaveBeenCalledWith(1, 20, undefined, undefined, undefined, 'name', 'asc');
+    expect(element.querySelector('.employee-options')?.textContent).toContain('Avery Morgan');
+    expect(element.querySelector('.employee-options')?.textContent).toContain('avery@example.test');
+    expect(element.querySelector('.employee-options')?.textContent).toContain('Engineering');
     expect(element.querySelector('#status')).toBeNull();
     expect(element.querySelector('#priority')?.getAttribute('value')).not.toBe('');
   });
 
+  it('searches employees through the existing API and displays no-match feedback', async () => {
+    getAllEmployees.mockImplementation((_page: number, _limit: number, search?: string) => of({
+      ...employeesResponse,
+      data: {
+        employees: search ? [] : [assignedEmployee],
+        pagination: { page: 1, limit: 20, total: search ? 0 : 1, totalPages: search ? 0 : 1 },
+      },
+    }));
+    openEmployeeSelector();
+    setField('#employee-search', 'nobody@example.test', 'input');
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(getAllEmployees).toHaveBeenLastCalledWith(1, 20, 'nobody@example.test', undefined, undefined, 'name', 'asc');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No employees match your search.');
+  });
+
+  it('loads further employee pages without duplicates', async () => {
+    getAllEmployees.mockImplementation((page: number) => of({
+      ...employeesResponse,
+      data: {
+        employees: page === 1 ? [assignedEmployee] : [anotherEmployee],
+        pagination: { page, limit: 20, total: 21, totalPages: 2 },
+      },
+    }));
+    openEmployeeSelector();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.load-more-employees') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(getAllEmployees).toHaveBeenLastCalledWith(2, 20, undefined, undefined, undefined, 'name', 'asc');
+    expect(fixture.nativeElement.querySelectorAll('.employee-options [role="option"]')).toHaveLength(2);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Jordan Lee');
+  });
+
+  it('supports keyboard selection and closes after selecting an employee', async () => {
+    const trigger = fixture.nativeElement.querySelector('#employeeId') as HTMLButtonElement;
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const search = fixture.nativeElement.querySelector('#employee-search') as HTMLInputElement;
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    expect(search.getAttribute('aria-activedescendant')).toBe('employee-option-0');
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('#employeeId') as HTMLButtonElement).getAttribute('aria-expanded')).toBe('false');
+    expect((fixture.nativeElement.querySelector('#employeeId') as HTMLButtonElement).textContent).toContain('Avery Morgan');
+  });
+
   it('submits create data with the employee ID and a UTC ISO due date', () => {
-    setField('#title', 'Prepare quarterly release', 'input');
-    setField('#description', 'Confirm release readiness and deployment steps.', 'input');
+    setField('#title', '  Prepare quarterly release  ', 'input');
+    setField('#description', '  Confirm release readiness and deployment steps.  ', 'input');
     setField('#priority', 'high', 'change');
-    setField('#employeeId', employeeId, 'change');
+    chooseEmployee();
     setField('#dueDate', '2026-12-30', 'input');
+    const titleInput = fixture.nativeElement.querySelector('#title') as HTMLInputElement;
+    expect(titleInput.value).toBe('  Prepare quarterly release  ');
     submit();
 
     expect(createTask).toHaveBeenCalledWith({
@@ -122,6 +199,16 @@ describe('TaskForm', () => {
     expect(element.textContent).toContain('Select an employee.');
   });
 
+  it('rejects whitespace-only task titles and descriptions', () => {
+    setField('#title', '   ', 'input');
+    setField('#description', '   ', 'input');
+    chooseEmployee();
+    submit();
+    expect(createTask).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Task title is required.');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Description is required.');
+  });
+
   it('loads edit values and preserves the current assignment even when it is outside the loaded employee page', async () => {
     editMode = true;
     getAllEmployees.mockReturnValue(of({
@@ -134,8 +221,10 @@ describe('TaskForm', () => {
     expect(getTaskById).toHaveBeenCalledWith('task-1');
     expect((element.querySelector('#title') as HTMLInputElement).value).toBe(task.title);
     expect((element.querySelector('#dueDate') as HTMLInputElement).value).toBe('2026-12-31');
-    expect((element.querySelector('#employeeId') as HTMLSelectElement).value).toBe(employeeId);
-    expect(element.textContent).toContain('Avery Morgan (current assignee)');
+    expect(element.querySelector('#employeeId')?.textContent).toContain('Avery Morgan');
+    openEmployeeSelector();
+    expect(element.querySelector('.selected-employee-note')?.textContent).toContain('Avery Morgan');
+    expect(element.querySelector('.employee-options')?.textContent).toContain('Jordan Lee');
     expect(element.querySelector('#status')).toBeTruthy();
     expect((element.querySelector('#status') as HTMLSelectElement).value).toBe('in-progress');
   });
@@ -163,7 +252,7 @@ describe('TaskForm', () => {
     createTask.mockReturnValue(throwError(() => new HttpErrorResponse({ error: { message: 'The task could not be saved.' }, status: 400 })));
     setField('#title', 'Prepare quarterly release', 'input');
     setField('#description', 'Confirm release readiness and deployment steps.', 'input');
-    setField('#employeeId', employeeId, 'change');
+    chooseEmployee();
     submit();
     expect((fixture.nativeElement.querySelector('#title') as HTMLInputElement).value).toBe('Prepare quarterly release');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('The task could not be saved.');
@@ -174,7 +263,7 @@ describe('TaskForm', () => {
     createTask.mockReturnValue(pending);
     setField('#title', 'Prepare quarterly release', 'input');
     setField('#description', 'Confirm release readiness and deployment steps.', 'input');
-    setField('#employeeId', employeeId, 'change');
+    chooseEmployee();
     submit();
     submit();
     expect(createTask).toHaveBeenCalledTimes(1);

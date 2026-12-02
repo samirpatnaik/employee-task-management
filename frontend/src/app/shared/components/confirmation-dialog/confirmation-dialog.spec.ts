@@ -31,7 +31,7 @@ describe('ConfirmationDialog', () => {
     const confirm = vi.fn();
     const cancel = vi.fn();
     fixture.componentInstance.confirm.subscribe(confirm);
-    fixture.componentInstance.cancel.subscribe(cancel);
+    fixture.componentInstance.dismiss.subscribe(cancel);
 
     const element = fixture.nativeElement as HTMLElement;
     element.querySelector<HTMLButtonElement>('.confirm-button')!.click();
@@ -45,7 +45,7 @@ describe('ConfirmationDialog', () => {
     fixture.detectChanges();
     const cancel = vi.fn();
     const confirm = vi.fn();
-    fixture.componentInstance.cancel.subscribe(cancel);
+    fixture.componentInstance.dismiss.subscribe(cancel);
     fixture.componentInstance.confirm.subscribe(confirm);
     const element = fixture.nativeElement as HTMLElement;
     const confirmButton = element.querySelector<HTMLButtonElement>('.confirm-button')!;

@@ -12,7 +12,7 @@
     [loading]="deleting()"
     [errorMessage]="deleteError()"
     (confirm)="onConfirmDelete()"
-    (cancel)="onCancelDelete()"
+    (dismiss)="onCancelDelete()"
   />
 }
 
@@ -78,7 +78,7 @@
           <h3>{{ task.title }}</h3>
           <div class="description-block">
             <h4>Description</h4>
-            <p>{{ task.description?.trim() || 'No description has been provided.' }}</p>
+            <p>{{ task.description.trim() || 'No description has been provided.' }}</p>
           </div>
           <div class="overview-facts">
             <div class="fact-card">

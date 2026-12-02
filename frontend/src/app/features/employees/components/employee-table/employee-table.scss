@@ -1,8 +1,8 @@
 :host { display: block; min-width: 0; }
 .employee-table { width: 100%; border-collapse: collapse; text-align: left; }
-.employee-table th { height: 42px; padding: 0 16px; border-bottom: 1px solid #edf0f4; color: #8a94a5; background: #fbfcfd; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; }
+.employee-table th { height: 42px; padding: 0 16px; border-bottom: 1px solid #edf0f4; color: var(--color-text-muted); background: #fbfcfd; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; }
 .sort-button { display: inline-flex; min-height: 38px; align-items: center; gap: 7px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-.sort-button span { color: #a5afbd; font-size: 13px; }
+.sort-button span { color: var(--color-text-muted); font-size: 13px; }
 .actions-heading { text-align: right; }
 .employee-table td { padding: 13px 16px; border-bottom: 1px solid #f0f2f5; color: #475467; font-size: 12px; vertical-align: middle; }
 .employee-table tbody tr:last-child td { border-bottom: 0; }
@@ -32,7 +32,7 @@
   .employee-table tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px 15px; border-bottom: 1px solid #f0f2f5; }
   .employee-table tbody tr:last-child { border-bottom: 0; }
   .employee-table td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; font-size: 11px; }
-  .employee-table td[data-label]:not([data-label="Employee"])::before { display: inline-block; min-width: 84px; color: #98a2b3; font-size: 9px; font-weight: 600; content: attr(data-label); }
+  .employee-table td[data-label]:not([data-label="Employee"])::before { display: inline-block; min-width: 84px; color: var(--color-text-muted); font-size: 9px; font-weight: 600; content: attr(data-label); }
   .employee-table td[data-label="Employee"] { grid-column: 1 / -1; padding-right: 88px; font-size: 13px; }
   .employee-table td[data-label="Email"] { grid-column: 1 / -1; }
   .employee-table td[data-label="Actions"] { position: absolute; top: 12px; right: 10px; display: flex; max-width: 100px; flex-wrap: wrap; justify-content: flex-end; }

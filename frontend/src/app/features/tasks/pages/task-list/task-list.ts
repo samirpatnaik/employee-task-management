@@ -91,6 +91,10 @@ export class TaskList implements OnInit {
     this.searchChanges$.next(value);
   }
 
+  protected onSearchInput(event: Event): void {
+    if (event.target instanceof HTMLInputElement) this.onSearchChange(event.target.value);
+  }
+
   protected onStatusChange(value: taskStatus | ''): void {
     this.selectedStatus.set(value);
     this.refreshFromFirstPage();
@@ -109,6 +113,30 @@ export class TaskList implements OnInit {
   protected onSortChange(value: TaskSortField): void {
     this.sortBy.set(value);
     this.refreshFromFirstPage();
+  }
+
+  protected onStatusSelect(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const value = event.target.value;
+    if (value === '' || value === 'todo' || value === 'in-progress' || value === 'completed') this.onStatusChange(value);
+  }
+
+  protected onPrioritySelect(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const value = event.target.value;
+    if (value === '' || value === 'low' || value === 'medium' || value === 'high') this.onPriorityChange(value);
+  }
+
+  protected onEmployeeSelect(event: Event): void {
+    if (event.target instanceof HTMLSelectElement) this.onEmployeeChange(event.target.value);
+  }
+
+  protected onSortSelect(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const value = event.target.value;
+    if (value === 'createdAt' || value === 'updatedAt' || value === 'title' || value === 'status' || value === 'priority' || value === 'dueDate') {
+      this.onSortChange(value);
+    }
   }
 
   protected sortColumn(field: TaskSortField): void {

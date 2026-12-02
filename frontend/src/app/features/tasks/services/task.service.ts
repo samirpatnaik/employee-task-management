@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 
 import * as TaskModel from '../models/task.model';
+import { environment } from '../../../../environments/environment';
 
 type TaskSortField =
   | 'createdAt'
@@ -18,7 +19,7 @@ type TaskSortOrder = 'asc' | 'desc';
 export class TaskService {
   private http = inject(HttpClient);
 
-  private apiUrl = 'http://localhost:3000/api/tasks'; // Adjust the URL as needed
+  private readonly apiUrl = `${environment.apiBaseUrl}/tasks`;
 
   getAllTasks(
     page = 1,

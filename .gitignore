@@ -1,0 +1,7 @@
+# Local environment configuration and secrets. Keep sanitized examples tracked.
+.env
+.env.*
+!.env.example
+
+# Dependencies installed from the repository lint tooling manifest.
+/node_modules/

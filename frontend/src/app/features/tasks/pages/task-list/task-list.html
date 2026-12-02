@@ -71,24 +71,24 @@
       <div class="search-field">
         <label class="visually-hidden" for="task-search">Search tasks</label>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-        <input id="task-search" type="search" [value]="searchTerm()" (input)="onSearchChange($any($event.target).value)" placeholder="Search task title or description…" [attr.aria-busy]="isLoading()" />
+        <input id="task-search" type="search" [value]="searchTerm()" (input)="onSearchInput($event)" placeholder="Search task title or description…" [attr.aria-busy]="isLoading()" />
       </div>
       <label class="visually-hidden" for="task-status">Filter by status</label>
-      <select id="task-status" [value]="selectedStatus()" (change)="onStatusChange($any($event.target).value)" [disabled]="isLoading()">
+      <select id="task-status" [value]="selectedStatus()" (change)="onStatusSelect($event)" [disabled]="isLoading()">
         <option value="">All statuses</option>
         <option value="todo">To Do</option>
         <option value="in-progress">In Progress</option>
         <option value="completed">Completed</option>
       </select>
       <label class="visually-hidden" for="task-priority">Filter by priority</label>
-      <select id="task-priority" [value]="selectedPriority()" (change)="onPriorityChange($any($event.target).value)" [disabled]="isLoading()">
+      <select id="task-priority" [value]="selectedPriority()" (change)="onPrioritySelect($event)" [disabled]="isLoading()">
         <option value="">All priorities</option>
         <option value="low">Low priority</option>
         <option value="medium">Medium priority</option>
         <option value="high">High priority</option>
       </select>
       <label class="visually-hidden" for="task-employee">Filter by assigned employee</label>
-      <select id="task-employee" [value]="selectedEmployeeId()" (change)="onEmployeeChange($any($event.target).value)" [disabled]="isLoading()">
+      <select id="task-employee" [value]="selectedEmployeeId()" (change)="onEmployeeSelect($event)" [disabled]="isLoading()">
         <option value="">All employees</option>
         @if (employees$ | async; as employees) {
           @for (employee of employees; track employee._id) {
@@ -103,7 +103,7 @@
     <div class="sort-bar">
       <div class="sort-controls">
         <label for="task-sort">Sort by</label>
-        <select id="task-sort" [value]="sortBy()" (change)="onSortChange($any($event.target).value)" [disabled]="isLoading()">
+        <select id="task-sort" [value]="sortBy()" (change)="onSortSelect($event)" [disabled]="isLoading()">
           <option value="createdAt">Created date</option>
           <option value="updatedAt">Updated date</option>
           <option value="title">Title</option>
@@ -143,7 +143,7 @@
                 </td>
                 <td data-label="Assigned to">
                   <span class="assignee-name">{{ task.employeeId?.name ?? 'Unassigned' }}</span>
-                  @if (task.employeeId?.department) { <span class="assignee-department">{{ task.employeeId?.department }}</span> }
+                  @if (task.employeeId?.department) { <span class="assignee-department">{{ task.employeeId.department }}</span> }
                 </td>
                 <td data-label="Status"><span class="status-badge" [class.status-todo]="task.status === 'todo'" [class.status-progress]="task.status === 'in-progress'" [class.status-completed]="task.status === 'completed'"><span class="badge-dot" aria-hidden="true"></span>{{ formatStatus(task.status) }}</span></td>
                 <td data-label="Priority"><span class="priority-badge" [class.priority-low]="task.priority === 'low'" [class.priority-medium]="task.priority === 'medium'" [class.priority-high]="task.priority === 'high'"><span class="priority-mark" aria-hidden="true"></span>{{ formatPriority(task.priority) }}</span></td>
@@ -197,7 +197,7 @@
       [loading]="deletingTaskId() === task._id"
       [errorMessage]="deleteError()"
       (confirm)="confirmDelete()"
-      (cancel)="cancelDelete()"
+      (dismiss)="cancelDelete()"
     />
   }
 </section>

@@ -112,8 +112,22 @@ export class EmployeeList {
     this.page.set(1);
   }
 
-  onStatusChange(value: string): void {
-    this.status.set(value as 'active' | 'inactive' | '');
+  protected onSearchInput(event: Event): void {
+    if (event.target instanceof HTMLInputElement) this.onSearch(event.target.value);
+  }
+
+  protected onDepartmentSelect(event: Event): void {
+    if (event.target instanceof HTMLSelectElement) this.onDepartmentChange(event.target.value);
+  }
+
+  protected onStatusSelect(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const value = event.target.value;
+    if (value === '' || value === 'active' || value === 'inactive') this.onStatusChange(value);
+  }
+
+  onStatusChange(value: 'active' | 'inactive' | ''): void {
+    this.status.set(value);
     this.page.set(1);
   }
 

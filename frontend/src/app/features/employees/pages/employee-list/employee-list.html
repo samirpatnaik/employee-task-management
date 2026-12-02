@@ -53,10 +53,10 @@
         <div class="search-field">
           <label class="visually-hidden" for="employee-search">Search employees</label>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-          <input id="employee-search" type="search" [value]="search()" (input)="onSearch($any($event.target).value)" placeholder="Search name, email, department…" [attr.aria-busy]="loading()" />
+          <input id="employee-search" type="search" [value]="search()" (input)="onSearchInput($event)" placeholder="Search name, email, department…" [attr.aria-busy]="loading()" />
         </div>
         <label class="visually-hidden" for="employee-department">Filter by department</label>
-        <select id="employee-department" [value]="department()" (change)="onDepartmentChange($any($event.target).value)" [disabled]="loading()">
+        <select id="employee-department" [value]="department()" (change)="onDepartmentSelect($event)" [disabled]="loading()">
           <option value="">All departments</option>
           @if (departments$ | async; as departments) {
             @for (item of departments; track item) {
@@ -65,7 +65,7 @@
           }
         </select>
         <label class="visually-hidden" for="employee-status">Filter by status</label>
-        <select id="employee-status" [value]="status()" (change)="onStatusChange($any($event.target).value)" [disabled]="loading()">
+        <select id="employee-status" [value]="status()" (change)="onStatusSelect($event)" [disabled]="loading()">
           <option value="">All statuses</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
@@ -136,7 +136,7 @@
       [loading]="deletingEmployeeId() === employee._id"
       [errorMessage]="deleteError()"
       (confirm)="confirmDelete()"
-      (cancel)="cancelDelete()"
+      (dismiss)="cancelDelete()"
     />
   }
 </section>

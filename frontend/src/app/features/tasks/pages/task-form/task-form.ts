@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize, tap } from 'rxjs';
-import { Employee, EmployeeDetailsResponse } from '../../../employees/models/employee.model';
+import { EMPTY, Subject, catchError, finalize, of, switchMap, tap, timer } from 'rxjs';
+import { Employee } from '../../../employees/models/employee.model';
 import { EmployeeService } from '../../../employees/services/employee.service';
 import { CreateTaskDto, Task, TaskEmployee, UpdateTaskDto, taskPriority, taskStatus } from '../../models/task.model';
 import { TaskService } from '../../services/task.service';
@@ -16,31 +16,49 @@ const validOptionalDate: ValidatorFn = (control: AbstractControl): ValidationErr
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? { date: true } : null;
 };
+const trimmedRequired: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
+  String(control.value ?? '').trim().length ? null : { required: true };
+const trimmedMinLength = (minimum: number): ValidatorFn => (control: AbstractControl): ValidationErrors | null => {
+  const actualLength = String(control.value ?? '').trim().length;
+  return actualLength >= minimum ? null : { minlength: { requiredLength: minimum, actualLength } };
+};
+const trimmedMaxLength = (maximum: number): ValidatorFn => (control: AbstractControl): ValidationErrors | null => {
+  const actualLength = String(control.value ?? '').trim().length;
+  return actualLength <= maximum ? null : { maxlength: { requiredLength: maximum, actualLength } };
+};
 
 @Component({
   imports: [ReactiveFormsModule],
   selector: 'app-task-form',
   templateUrl: './task-form.html',
 })
-export class TaskForm {
+export class TaskForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly employeeService = inject(EmployeeService);
   private readonly taskService = inject(TaskService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly employeeQueries$ = new Subject<{ search: string; page: number; append: boolean; debounce: boolean }>();
   private originalTask: Task | null = null;
   private originalDueDateInput = '';
+  private loadedEmployeeSearch: string | null = null;
+
+  @ViewChild('employeeSearchInput')
+  protected set employeeSearchInput(input: ElementRef<HTMLInputElement> | undefined) {
+    if (input && this.employeeSelectorOpen()) queueMicrotask(() => input.nativeElement.focus());
+  }
 
   protected readonly taskId = this.route.snapshot.paramMap.get('id');
   protected readonly isEditMode = !!this.taskId;
   protected readonly employees = signal<Employee[]>([]);
-  protected readonly assignedEmployee = signal<TaskEmployee | null>(null);
-  protected readonly missingAssignedEmployee = computed(() => {
-    const assigned = this.assignedEmployee();
-    if (!this.isEditMode || !assigned) return null;
-    return this.employees().some((employee) => employee._id === assigned._id) ? null : assigned;
-  });
+  protected readonly employeeSelectorOpen = signal(false);
+  protected readonly employeeSearchTerm = signal('');
+  protected readonly activeEmployeeIndex = signal(-1);
+  protected readonly employeePage = signal(1);
+  protected readonly employeeTotalPages = signal(0);
+  protected readonly employeeTotal = signal(0);
+  protected readonly selectedEmployee = signal<Employee | TaskEmployee | null>(null);
   protected readonly isLoadingEmployees = signal(false);
   protected readonly employeeError = signal('');
   protected readonly isSubmitting = signal(false);
@@ -53,15 +71,56 @@ export class TaskForm {
   protected readonly savedTaskId = signal<string | null>(null);
 
   protected readonly taskForm = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]],
-    description: ['', [Validators.required, Validators.maxLength(2000)]],
-    priority: ['medium' as taskPriority, [Validators.required, Validators.pattern(/^(low|medium|high)$/)]],
+    title: ['', [trimmedRequired, trimmedMinLength(3), trimmedMaxLength(100)]],
+    description: ['', [trimmedRequired, trimmedMaxLength(2000)]],
+    priority: this.fb.nonNullable.control<taskPriority>('medium', [Validators.required, Validators.pattern(/^(low|medium|high)$/)]),
     dueDate: ['', [validOptionalDate]],
     employeeId: ['', [Validators.required, Validators.pattern(/^[0-9a-fA-F]{24}$/)]],
-    status: ['todo' as taskStatus, [Validators.required, Validators.pattern(/^(todo|in-progress|completed)$/)]],
+    status: this.fb.nonNullable.control<taskStatus>('todo', [Validators.required, Validators.pattern(/^(todo|in-progress|completed)$/)]),
   });
 
   constructor() {
+    this.employeeQueries$
+      .pipe(
+        switchMap((request) => {
+          this.isLoadingEmployees.set(true);
+          this.employeeError.set('');
+          const waitForSearch = request.debounce ? timer(300) : of(0);
+          return waitForSearch.pipe(
+            switchMap(() => this.employeeService.getAllEmployees(
+              request.page,
+              20,
+              request.search || undefined,
+              undefined,
+              undefined,
+              'name',
+              'asc',
+            )),
+            tap((response) => {
+              const fetched = response.data.employees;
+              this.employees.update((current) => {
+                if (!request.append) return fetched;
+                const byId = new Map(current.map((employee) => [employee._id, employee]));
+                for (const employee of fetched) byId.set(employee._id, employee);
+                return [...byId.values()];
+              });
+              this.employeePage.set(response.data.pagination.page);
+              this.employeeTotalPages.set(response.data.pagination.totalPages);
+              this.employeeTotal.set(response.data.pagination.total);
+              this.loadedEmployeeSearch = request.search;
+              this.activeEmployeeIndex.set(-1);
+            }),
+            catchError((error: HttpErrorResponse) => {
+              this.employeeError.set(error.error?.message ?? 'Unable to load employees. Please try again.');
+              return EMPTY;
+            }),
+            finalize(() => this.isLoadingEmployees.set(false)),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
+
     this.taskForm.valueChanges
       .pipe(
         tap(() => {
@@ -74,25 +133,107 @@ export class TaskForm {
   }
 
   ngOnInit(): void {
-    this.loadEmployees();
     if (this.taskId) this.loadTaskForEdit(this.taskId);
   }
 
-  protected loadEmployees(): void {
-    this.employeeError.set('');
-    this.isLoadingEmployees.set(true);
-    this.employeeService
-      .getAllEmployees(1, 100, undefined, undefined, undefined, 'name', 'asc')
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoadingEmployees.set(false)),
-      )
-      .subscribe({
-        next: (response) => this.employees.set(response.data.employees),
-        error: (error: HttpErrorResponse) => {
-          this.employeeError.set(error.error?.message ?? 'Unable to load employees. Please try again.');
-        },
-      });
+  @HostListener('document:mousedown', ['$event'])
+  protected closeEmployeeSelectorOnOutsideClick(event: MouseEvent): void {
+    if (this.employeeSelectorOpen() && event.target instanceof Node && !this.hostElement.nativeElement.contains(event.target)) {
+      this.closeEmployeeSelector(false);
+    }
+  }
+
+  @HostListener('document:focusin', ['$event'])
+  protected closeEmployeeSelectorOnFocusOutside(event: FocusEvent): void {
+    if (this.employeeSelectorOpen() && event.target instanceof Node && !this.hostElement.nativeElement.contains(event.target)) {
+      this.closeEmployeeSelector(false);
+    }
+  }
+
+  private readonly hostElement = inject(ElementRef<HTMLElement>);
+
+  protected toggleEmployeeSelector(): void {
+    if (this.employeeSelectorOpen()) {
+      this.closeEmployeeSelector();
+      return;
+    }
+    this.employeeSelectorOpen.set(true);
+    this.loadEmployeesPage(1, false, false);
+  }
+
+  protected onEmployeeTriggerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    if (!this.employeeSelectorOpen()) this.toggleEmployeeSelector();
+  }
+
+  protected closeEmployeeSelector(restoreFocus = true): void {
+    this.employeeSelectorOpen.set(false);
+    this.activeEmployeeIndex.set(-1);
+    if (restoreFocus) queueMicrotask(() => this.employeeSelectorTrigger?.nativeElement.focus());
+  }
+
+  @ViewChild('employeeSelectorTrigger')
+  private employeeSelectorTrigger?: ElementRef<HTMLButtonElement>;
+
+  protected onEmployeeSearchChange(search: string): void {
+    this.employeeSearchTerm.set(search);
+    this.activeEmployeeIndex.set(-1);
+    this.employees.set([]);
+    this.employeePage.set(1);
+    this.employeeTotalPages.set(0);
+    this.employeeTotal.set(0);
+    this.loadEmployeesPage(1, false, true);
+  }
+
+  protected onEmployeeSearchInput(event: Event): void {
+    if (event.target instanceof HTMLInputElement) this.onEmployeeSearchChange(event.target.value);
+  }
+
+  protected loadMoreEmployees(): void {
+    if (this.isLoadingEmployees() || this.employeePage() >= this.employeeTotalPages()) return;
+    this.loadEmployeesPage(this.employeePage() + 1, true, false);
+  }
+
+  protected retryEmployeeLoading(): void {
+    this.loadEmployeesPage(1, false, false);
+  }
+
+  protected onEmployeeSearchKeydown(event: KeyboardEvent): void {
+    const lastIndex = this.employees().length - 1;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closeEmployeeSelector();
+    } else if (event.key === 'ArrowDown' && lastIndex >= 0) {
+      event.preventDefault();
+      this.activeEmployeeIndex.update((index) => Math.min(index + 1, lastIndex));
+    } else if (event.key === 'ArrowUp' && lastIndex >= 0) {
+      event.preventDefault();
+      this.activeEmployeeIndex.update((index) => Math.max(index <= 0 ? 0 : index - 1, 0));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (this.activeEmployeeIndex() >= 0) {
+        const employee = this.employees()[this.activeEmployeeIndex()];
+        if (employee) this.selectEmployee(employee);
+      }
+    }
+  }
+
+  protected activateEmployeeOption(index: number): void {
+    this.activeEmployeeIndex.set(index);
+  }
+
+  protected selectEmployee(employee: Employee): void {
+    this.taskForm.controls.employeeId.setValue(employee._id);
+    this.taskForm.controls.employeeId.markAsTouched();
+    this.selectedEmployee.set(employee);
+    this.closeEmployeeSelector();
+  }
+
+  private loadEmployeesPage(page: number, append: boolean, debounce: boolean): void {
+    const search = this.employeeSearchTerm().trim();
+    if (!append && !debounce && this.loadedEmployeeSearch === search && !this.employeeError()) return;
+    this.employeeQueries$.next({ search, page, append, debounce });
   }
 
   protected loadTaskForEdit(taskId = this.taskId): void {
@@ -114,7 +255,7 @@ export class TaskForm {
           const task = response.data;
           this.originalTask = task;
           this.originalDueDateInput = this.toDateInputValue(task.dueDate);
-          this.assignedEmployee.set(task.employeeId);
+          this.selectedEmployee.set(task.employeeId);
           this.taskForm.patchValue({
             title: task.title,
             description: task.description ?? '',
@@ -160,7 +301,7 @@ export class TaskForm {
   }
 
   protected onSubmit(): void {
-    if (this.isSubmitting() || this.isLoadingTask() || this.isLoadingEmployees() || this.taskLoadError() || this.employeeError()) return;
+    if (this.isSubmitting() || this.isLoadingTask() || this.taskLoadError()) return;
     this.submitted.set(true);
     if (this.taskForm.invalid) {
       this.taskForm.markAllAsTouched();
@@ -178,8 +319,10 @@ export class TaskForm {
 
     if (this.isEditMode && this.taskId && this.originalTask) {
       const taskData: UpdateTaskDto = {};
-      if (formValue.title !== this.originalTask.title) taskData.title = formValue.title;
-      if (formValue.description !== this.originalTask.description) taskData.description = formValue.description;
+      const title = formValue.title.trim();
+      const description = formValue.description.trim();
+      if (title !== this.originalTask.title.trim()) taskData.title = title;
+      if (description !== this.originalTask.description.trim()) taskData.description = description;
       if (formValue.priority !== this.originalTask.priority) taskData.priority = formValue.priority;
       if (formValue.status !== this.originalTask.status) taskData.status = formValue.status;
       if (formValue.employeeId !== (this.originalTask.employeeId?._id ?? '')) taskData.employeeId = formValue.employeeId;
@@ -209,8 +352,8 @@ export class TaskForm {
     }
 
     const taskData: CreateTaskDto = {
-      title: formValue.title,
-      description: formValue.description,
+      title: formValue.title.trim(),
+      description: formValue.description.trim(),
       priority: formValue.priority,
       employeeId: formValue.employeeId,
       ...(formValue.dueDate ? { dueDate: this.serializeDueDate(formValue.dueDate) ?? undefined } : {}),
@@ -243,10 +386,6 @@ export class TaskForm {
     const id = this.savedTaskId();
     if (id) void this.router.navigate(['/tasks', id]);
     else this.onBackToTasks();
-  }
-
-  protected retryEmployeeLoading(): void {
-    this.loadEmployees();
   }
 
   protected retryTaskLoading(): void {

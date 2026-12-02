@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
 import {
@@ -8,14 +8,15 @@ import {
   EmployeeUpdateRequest,
   EmployeeDepartmentsResponse,
 } from '../models/employee.model';
+import { environment } from '../../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
 })
 export class EmployeeService {
-  private readonly baseUrl = 'http://localhost:3000/api/employees';
+  private readonly baseUrl = `${environment.apiBaseUrl}/employees`;
 
-  constructor(private http: HttpClient) {}
+  private readonly http = inject(HttpClient);
 
   getAllEmployees(
     page = 1,
